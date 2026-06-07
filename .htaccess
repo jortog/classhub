@@ -1,0 +1,32 @@
+# ClassHub - Apache Configuration
+# Blocks direct access to sensitive directories
+
+Options -Indexes
+
+# Protect config files
+<Files ~ "\.(sql|log|md|sh|bak|env)$">
+    Order Allow,Deny
+    Deny from all
+</Files>
+
+# Block access to src/ directory directly
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Deny direct access to src/, config/, database/ folders
+    RewriteRule ^(src|config|database|api)/ - [F,L]
+</IfModule>
+
+# Security headers (supplement PHP headers)
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# PHP settings
+<IfModule mod_php.c>
+    php_flag display_errors Off
+    php_value upload_max_filesize 10M
+    php_value post_max_size 12M
+</IfModule>
