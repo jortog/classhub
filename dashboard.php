@@ -1,237 +1,185 @@
 <?php
-// ============================================================
-// dashboard.php – ClassHub Main Dashboard
-// ============================================================
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/src/models/UserModel.php';
-require_once __DIR__ . '/src/models/SubjectModel.php';
+require_once __DIR__ . '/src/models/ClassroomModel.php';
 require_once __DIR__ . '/src/models/AssignmentModel.php';
 require_once __DIR__ . '/src/models/AnnouncementModel.php';
-
 AuthMiddleware::requireAuth();
 
-$userId = $_SESSION['user_id'];
-$role   = userRole();
+$userId     = currentUserId();
+$classrooms = ClassroomModel::getForUser($userId);
+$upcoming   = AssignmentModel::getUpcoming($userId, 5);
+$recent     = AnnouncementModel::getRecent($userId, 4);
 
-// Fetch data
-$subjects      = isAdmin()
-    ? SubjectModel::getForInstructor($userId)
-    : SubjectModel::getForStudent($userId);
+// Stats
+$totalClassrooms = count($classrooms);
+$totalAssignments = 0; $pending = 0; $submitted = 0;
+foreach ($classrooms as $c) $totalAssignments += $c['assignment_count'];
 
-$assignments = AssignmentModel::getForInstructor($userId, null);
-if ($role === 'Student') {
-    $assignments = AssignmentModel::getForStudent($userId, null);
-}
-
-// Upcoming for timetable (simulate a schedule from assignments/subjects)
-$announcements = AnnouncementModel::getRecent($userId, $role, 3);
-
-// Stats for instructor
-$totalStudents   = 0;
-$totalSubmissions = 0;
-if (isAdmin()) {
-    foreach ($subjects as $s) $totalStudents += $s['student_count'];
-    $stmt = db()->prepare('SELECT COUNT(*) FROM submissions sub JOIN assignments a ON a.assignment_id = sub.assignment_id JOIN subjects s ON s.subject_id = a.subject_id WHERE s.instructor_id = ?');
-    $stmt->execute([$userId]);
-    $totalSubmissions = $stmt->fetchColumn();
-}
-
-// Student stats
-$pendingCount = 0;
-$submittedCount = 0;
-if ($role === 'Student') {
-    foreach ($assignments as $a) {
-        if (empty($a['submission_status'])) $pendingCount++;
-        else $submittedCount++;
-    }
+$submissions = AssignmentModel::getUserSubmissions($userId);
+foreach ($submissions as $s) {
+    if ($s['status'] === 'Submitted' || $s['status'] === 'Late') $submitted++;
+    elseif ($s['status'] === 'Pending') $pending++;
 }
 
 $pageTitle  = 'Dashboard';
 $activePage = 'dashboard';
-
 ob_start();
 ?>
 
-<!-- ── STATS ROW ─────────────────────────────────────────── -->
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px">
-  <?php if (isAdmin()): ?>
-  <?php $stats = [
-    ['bi-journal-bookmark-fill', count($subjects),     'Courses',     '#8A70D6'],
-    ['bi-people-fill',           $totalStudents,        'Students',    '#5BAEE8'],
-    ['bi-clipboard2-check-fill', count($assignments),   'Assignments', '#E8A838'],
-    ['bi-upload',                $totalSubmissions,     'Submissions', '#5CB85C'],
-  ]; ?>
-  <?php else: ?>
-  <?php $stats = [
-    ['bi-journal-bookmark-fill', count($subjects),    'Courses',    '#8A70D6'],
-    ['bi-clipboard2-x-fill',     $pendingCount,       'Pending',    '#E85858'],
-    ['bi-clipboard2-check-fill', $submittedCount,     'Submitted',  '#5CB85C'],
-    ['bi-megaphone-fill',        count($announcements),'Notices',   '#E8A838'],
-  ]; ?>
-  <?php endif; ?>
-
-  <?php foreach ($stats as [$icon, $value, $label, $color]): ?>
-  <div style="background:#fff;border-radius:14px;padding:18px 16px;border:1px solid var(--clr-border);box-shadow:var(--shadow-sm)">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <div style="width:38px;height:38px;border-radius:10px;background:<?= $color ?>20;display:flex;align-items:center;justify-content:center">
-        <i class="bi <?= $icon ?>" style="color:<?= $color ?>;font-size:17px"></i>
-      </div>
+<!-- Stats -->
+<div class="stat-grid">
+  <?php foreach ([
+    ['My Classrooms',   $totalClassrooms,    'bi-grid-3x3-gap-fill', '#DBEAFE','#2563EB'],
+    ['Assignments',     $totalAssignments,   'bi-journal-text',      '#DCFCE7','#16A34A'],
+    ['Submitted',       $submitted,          'bi-check-circle-fill', '#F3E8FF','#7C3AED'],
+    ['Pending',         $pending,            'bi-clock-fill',        '#FEF3C7','#D97706'],
+  ] as [$label, $val, $icon, $bg, $color]): ?>
+  <div class="stat-card">
+    <div class="stat-icon" style="background:<?= $bg ?>;color:<?= $color ?>">
+      <i class="bi <?= $icon ?>"></i>
     </div>
-    <div style="font-size:26px;font-weight:800;color:var(--clr-dark)"><?= $value ?></div>
-    <div style="font-size:12px;color:var(--clr-text-muted);font-weight:600;margin-top:2px"><?= $label ?></div>
-  </div>
-  <?php endforeach; ?>
-</div>
-
-<!-- ── MY CLASSES ──────────────────────────────────────────── -->
-<div class="card-section fade-in">
-  <div class="section-header">
-    <span class="section-title">My Classes</span>
-    <a href="<?= APP_URL ?>/subjects.php" class="link-view-all">View All</a>
-  </div>
-
-  <?php if (empty($subjects)): ?>
-  <div class="empty-state">
-    <i class="bi bi-journal-x"></i>
-    <h5>No courses yet</h5>
-    <p><?= isAdmin() ? 'Create your first course to get started.' : 'You are not enrolled in any courses.' ?></p>
-  </div>
-  <?php else: ?>
-  <table class="course-table">
-    <thead>
-      <tr>
-        <th>Course Code</th>
-        <th>Course Name</th>
-        <th>Students</th>
-        <th>Assignments</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <?php foreach (array_slice($subjects, 0, 5) as $s): ?>
-      <tr onclick="window.location='<?= APP_URL ?>/subjects.php?id=<?= $s['subject_id'] ?>'">
-        <td>
-          <span class="course-dot" style="background:<?= e($s['color']) ?>"></span>
-          <strong><?= e($s['subject_code']) ?></strong>
-        </td>
-        <td><?= e($s['subject_name']) ?></td>
-        <td><?= $s['student_count'] ?></td>
-        <td><?= $s['assignment_count'] ?></td>
-        <td><i class="bi bi-chevron-right" style="color:var(--clr-text-muted)"></i></td>
-      </tr>
-      <?php endforeach; ?>
-    </tbody>
-  </table>
-  <?php endif; ?>
-</div>
-
-<!-- ── UPCOMING ASSIGNMENTS ────────────────────────────────── -->
-<div class="card-section fade-in">
-  <div class="section-header">
-    <span class="section-title">Upcoming Assignments</span>
-    <a href="<?= APP_URL ?>/assignments.php" class="link-view-all">View All</a>
-  </div>
-
-  <?php
-  $upcoming = AssignmentModel::getUpcoming($userId, $role, 4);
-  if (empty($upcoming)):
-  ?>
-  <div class="empty-state">
-    <i class="bi bi-check2-circle"></i>
-    <h5>All done!</h5>
-    <p>No upcoming assignments at the moment.</p>
-  </div>
-  <?php else: ?>
-  <?php foreach ($upcoming as $a):
-    $isPast = isPastDeadline($a['deadline']);
-    $diff   = strtotime($a['deadline']) - time();
-    $isSoon = $diff < 86400 && !$isPast;
-    $dlClass = $isPast ? 'deadline-past' : ($isSoon ? 'deadline-urgent' : 'deadline-ok');
-  ?>
-  <div class="assignment-card">
-    <div class="ac-icon" style="background:<?= e($a['color']) ?>">
-      <i class="bi bi-clipboard2-text-fill"></i>
-    </div>
-    <div class="ac-body">
-      <div class="ac-title"><?= e($a['title']) ?></div>
-      <div class="ac-meta">
-        <span><i class="bi bi-journal-bookmark" style="margin-right:3px"></i><?= e($a['subject_code']) ?></span>
-        <span class="<?= $dlClass ?>"><i class="bi bi-clock" style="margin-right:3px"></i><?= formatDateTime($a['deadline']) ?></span>
-        <?php if ($role === 'Student' && !empty($a['submission_status'])): ?>
-        <span class="badge-ch badge-<?= strtolower($a['submission_status']) ?>"><?= e($a['submission_status']) ?></span>
-        <?php endif; ?>
-        <?php if (isAdmin()): ?>
-        <span><i class="bi bi-upload" style="margin-right:3px"></i><?= $a['submission_count'] ?? 0 ?>/<?= $a['student_count'] ?? 0 ?> submitted</span>
-        <?php endif; ?>
-      </div>
-    </div>
-    <div class="ac-actions">
-      <a href="<?= APP_URL ?>/assignments.php?id=<?= $a['assignment_id'] ?>" class="btn-outline-ch" style="padding:6px 14px;font-size:12px">
-        <?= isAdmin() ? 'Manage' : 'View' ?>
-      </a>
+    <div>
+      <div class="stat-info-val"><?= $val ?></div>
+      <div class="stat-info-label"><?= $label ?></div>
     </div>
   </div>
   <?php endforeach; ?>
-  <?php endif; ?>
 </div>
 
-<!-- ── RECENT ANNOUNCEMENTS ────────────────────────────────── -->
-<div class="card-section fade-in">
-  <div class="section-header">
-    <span class="section-title">Recent Announcements</span>
-    <a href="<?= APP_URL ?>/announcements.php" class="link-view-all">View All</a>
-  </div>
+<div class="content-with-aside">
+  <!-- MAIN -->
+  <div>
 
-  <?php if (empty($announcements)): ?>
-  <div class="empty-state">
-    <i class="bi bi-megaphone"></i>
-    <h5>No announcements yet</h5>
-    <p><?= isAdmin() ? 'Post your first announcement below.' : 'No new announcements from your instructors.' ?></p>
-  </div>
-  <?php else: ?>
-  <?php foreach ($announcements as $ann):
-    $initials = getInitials($ann['poster_first'], $ann['poster_last']);
-    $bgColor = $ann['color'] ?? '#8A70D6';
-  ?>
-  <div class="announcement-item">
-    <div class="ann-header">
-      <div class="ann-avatar" style="background:<?= e($bgColor) ?>"><?= e($initials) ?></div>
-      <div class="ann-author-wrap">
-        <div class="ann-author"><?= e($ann['poster_first'] . ' ' . $ann['poster_last']) ?>
-          <?php if ($ann['is_pinned']): ?><i class="bi bi-pin-angle-fill ann-pin" style="margin-left:4px"></i><?php endif; ?>
+    <!-- My Classrooms -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="section-header">
+        <span class="section-title">My Classrooms</span>
+        <a href="<?= APP_URL ?>/classrooms.php" class="view-all">View All</a>
+      </div>
+      <?php if (empty($classrooms)): ?>
+      <div class="empty-state" style="padding:28px">
+        <i class="bi bi-grid-3x3-gap"></i>
+        <h5>No classrooms yet</h5>
+        <p>Join a classroom using a code, or create one.</p>
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:14px">
+          <button class="btn btn-primary" onclick="showJoinModal()"><i class="bi bi-key"></i> Join Classroom</button>
+          <button class="btn btn-outline" onclick="showCreateModal()"><i class="bi bi-plus-lg"></i> Create</button>
         </div>
-        <div class="ann-subject"><?= e($ann['subject_code']) ?> — <?= e($ann['subject_name']) ?></div>
       </div>
-      <div class="ann-time"><?= timeAgo($ann['created_at']) ?></div>
+      <?php else: ?>
+      <div class="classroom-grid">
+        <?php foreach (array_slice($classrooms, 0, 4) as $c): ?>
+        <a href="<?= APP_URL ?>/classroom.php?id=<?= $c['classroom_id'] ?>" class="classroom-card">
+          <div class="classroom-card-header" style="background:<?= e($c['color']) ?>;color:<?= e($c['color']) ?>">
+            <?php if ($c['subject_code']): ?>
+            <div class="classroom-card-code"><?= e($c['subject_code']) ?></div>
+            <?php endif; ?>
+            <div class="classroom-card-name"><?= e($c['name']) ?></div>
+          </div>
+          <div class="classroom-card-body">
+            <?php if ($c['schedule']): ?>
+            <div class="classroom-meta"><i class="bi bi-clock"></i><?= e($c['schedule']) ?></div>
+            <?php endif; ?>
+            <?php if ($c['room']): ?>
+            <div class="classroom-meta"><i class="bi bi-geo-alt"></i><?= e($c['room']) ?></div>
+            <?php endif; ?>
+          </div>
+          <div class="classroom-footer">
+            <div class="classroom-stat"><i class="bi bi-people"></i><?= $c['member_count'] ?> members</div>
+            <span class="classroom-role-badge <?= $c['my_role']==='Admin' ? 'role-admin' : 'role-member' ?>"><?= $c['my_role'] ?></span>
+          </div>
+        </a>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
     </div>
-    <div class="ann-title"><?= e($ann['title']) ?></div>
-    <div class="ann-content"><?= e(truncate($ann['content'], 160)) ?></div>
+
+    <!-- Recent Announcements -->
+    <div class="card">
+      <div class="section-header">
+        <span class="section-title">Recent Announcements</span>
+        <a href="<?= APP_URL ?>/announcements.php" class="view-all">View All</a>
+      </div>
+      <?php if (empty($recent)): ?>
+      <div class="empty-state" style="padding:20px"><i class="bi bi-megaphone"></i><p>No announcements yet.</p></div>
+      <?php else: ?>
+      <?php foreach ($recent as $ann): ?>
+      <div class="announcement-item">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="subj-chip" style="background:<?= e($ann['color']) ?>"><?= e($ann['classroom_name']) ?></span>
+          <?php if ($ann['is_pinned']): ?><i class="bi bi-pin-angle-fill" style="color:var(--clr-primary);font-size:12px"></i><?php endif; ?>
+        </div>
+        <div class="announcement-title" style="margin-top:5px"><?= e($ann['title']) ?></div>
+        <div class="announcement-meta"><?= timeAgo($ann['created_at']) ?></div>
+      </div>
+      <?php endforeach; ?>
+      <?php endif; ?>
+    </div>
+
   </div>
-  <?php endforeach; ?>
-  <?php endif; ?>
+
+  <!-- ASIDE -->
+  <div>
+    <!-- Profile -->
+    <div class="profile-card">
+      <div class="profile-card-avatar">
+        <?php if (!empty($_SESSION['user_avatar'])): ?>
+        <img src="<?= APP_URL ?>/assets/uploads/avatars/<?= e($_SESSION['user_avatar']) ?>" alt="Avatar">
+        <?php else: ?>
+        <?= e(getInitials($_SESSION['first_name']??'U', $_SESSION['last_name']??'')) ?>
+        <?php endif; ?>
+      </div>
+      <div class="profile-card-name"><?= e($_SESSION['full_name'] ?? '') ?></div>
+      <div class="profile-card-email"><?= e($_SESSION['email'] ?? '') ?></div>
+      <div style="margin-top:12px;display:flex;gap:6px;justify-content:center">
+        <a href="<?= APP_URL ?>/classrooms.php" class="btn btn-primary btn-sm"><i class="bi bi-key"></i> Join Class</a>
+        <a href="<?= APP_URL ?>/settings.php" class="btn btn-ghost btn-sm"><i class="bi bi-gear"></i> Settings</a>
+      </div>
+    </div>
+
+    <!-- Calendar -->
+    <div class="calendar-widget" id="calendarWidget"></div>
+
+    <!-- Upcoming -->
+    <div class="upcoming-widget">
+      <div class="section-header" style="margin-bottom:10px">
+        <span class="section-title" style="font-size:13px">Upcoming</span>
+        <a href="<?= APP_URL ?>/assignments.php" class="view-all">View All</a>
+      </div>
+      <div id="upcomingList">
+        <div style="text-align:center;padding:14px;font-size:12px;color:var(--clr-muted)">Loading…</div>
+      </div>
+    </div>
+  </div>
 </div>
 
-<?php if (isAdmin()): ?>
-<!-- ── QUICK ACTIONS (Instructor) ──────────────────────────── -->
-<div class="card-section fade-in">
-  <div class="section-header"><span class="section-title">Quick Actions</span></div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap">
-    <button class="btn-primary-ch" onclick="window.location='<?= APP_URL ?>/assignments.php?action=new'">
-      <i class="bi bi-plus-lg"></i> New Assignment
-    </button>
-    <button class="btn-outline-ch" onclick="window.location='<?= APP_URL ?>/announcements.php?action=new'">
-      <i class="bi bi-megaphone"></i> Post Announcement
-    </button>
-    <button class="btn-outline-ch" onclick="window.location='<?= APP_URL ?>/groups.php?action=new'">
-      <i class="bi bi-people"></i> Create Group
-    </button>
-    <button class="btn-outline-ch" onclick="window.location='<?= APP_URL ?>/subjects.php?action=new'">
-      <i class="bi bi-journal-plus"></i> Add Course
-    </button>
-  </div>
-</div>
-<?php endif; ?>
+<script>
+function showJoinModal() {
+  showModal('Join a Classroom', `
+    <p style="font-size:13px;color:var(--clr-muted);margin-bottom:16px">Enter the classroom code provided by your admin.</p>
+    <div class="form-group">
+      <label class="form-label">Classroom Code</label>
+      <input type="text" id="joinCodeInput" class="form-control" placeholder="e.g. COMP016A" style="text-transform:uppercase;letter-spacing:.1em;font-size:18px;font-weight:700;text-align:center" maxlength="10">
+    </div>
+  `, `
+    <button class="btn btn-ghost" onclick="hideModal()">Cancel</button>
+    <button class="btn btn-primary" id="joinBtn"><i class="bi bi-key"></i> Join</button>
+  `);
+  document.getElementById('joinBtn').addEventListener('click', async () => {
+    const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+    if (!code) { toast('Please enter a classroom code.', 'error'); return; }
+    const res = await ajaxPost(`${APP_URL}/classrooms.php?_ajax=1`, { action: 'join', code });
+    if (res.success) { toast(res.message, 'success'); hideModal(); setTimeout(() => location.reload(), 800); }
+    else toast(res.message, 'error');
+  });
+}
+
+function showCreateModal() {
+  window.location.href = `${APP_URL}/classrooms.php?create=1`;
+}
+</script>
 
 <?php
 $content = ob_get_clean();

@@ -1,352 +1,236 @@
-/* =============================================================
-   ClassHub – Main Application JavaScript
-   All AJAX, UI interactions, calendar, notifications, search
-   ============================================================= */
+// ============================================================
+// ClassHub v2 — app.js
+// ============================================================
 
-'use strict';
-
-// ── UTILITY ─────────────────────────────────────────────────
-
-const $ = (sel, ctx = document) => ctx.querySelector(sel);
-const $$ = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
-
-function toast(message, type = 'info', duration = 3500) {
-  const icons = { success: 'bi-check-circle-fill', error: 'bi-x-circle-fill', warning: 'bi-exclamation-triangle-fill', info: 'bi-info-circle-fill' };
-  const el = document.createElement('div');
-  el.className = `toast-item ${type}`;
-  el.innerHTML = `<i class="bi ${icons[type] || icons.info} toast-icon"></i><span>${message}</span>`;
-  document.getElementById('toastContainer').appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; el.style.transition = '.3s'; setTimeout(() => el.remove(), 300); }, duration);
-}
-
+/* ── AJAX UTILITIES ── */
 async function ajaxPost(url, data = {}) {
-  data.csrf_token = CSRF_TOKEN;
+  data.csrf_token = window.CSRF_TOKEN || document.querySelector('meta[name=csrf]')?.content || '';
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-    body: JSON.stringify(data)
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': window.CSRF_TOKEN || '' },
+    body: JSON.stringify(data),
   });
   return res.json();
 }
 
 async function ajaxGet(url, params = {}) {
-  params._ajax = 1;
-  const query = new URLSearchParams(params).toString();
-  const res = await fetch(`${url}${query ? '?' + query : ''}`, {
-    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  const qs = new URLSearchParams(params).toString();
+  const res = await fetch(qs ? `${url}?${qs}` : url, {
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
   });
   return res.json();
 }
 
-// Debounce
-function debounce(fn, ms = 300) {
-  let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+/* ── TOAST ── */
+function toast(msg, type = 'info', duration = 3500) {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const icons = { success: 'bi-check-circle-fill', error: 'bi-x-circle-fill', info: 'bi-info-circle-fill' };
+  el.innerHTML = `<i class="bi ${icons[type] || icons.info}"></i> ${msg}`;
+  document.getElementById('toastContainer')?.appendChild(el);
+  setTimeout(() => el.remove(), duration);
 }
 
-// Format relative time
-function timeAgo(dateStr) {
-  const diff = (Date.now() - new Date(dateStr)) / 1000;
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
-  return `${Math.floor(diff/86400)}d ago`;
+/* ── MODAL ── */
+function showModal(title, body, footer = '') {
+  const overlay = document.getElementById('globalModal');
+  if (!overlay) return;
+  overlay.querySelector('.modal-title').textContent = title;
+  overlay.querySelector('#modalBody').innerHTML = body;
+  overlay.querySelector('#modalFooter').innerHTML = footer;
+  overlay.classList.add('open');
 }
 
-// ── SIDEBAR ─────────────────────────────────────────────────
-
-const sidebar    = document.getElementById('sidebar');
-const overlay    = document.getElementById('sidebarOverlay');
-const toggleBtn  = document.getElementById('sidebarToggle');
-
-if (toggleBtn) {
-  toggleBtn.addEventListener('click', () => {
-    sidebar.classList.toggle('open');
-    overlay.classList.toggle('open');
-  });
+function hideModal() {
+  document.getElementById('globalModal')?.classList.remove('open');
 }
 
-if (overlay) {
-  overlay.addEventListener('click', () => {
-    sidebar.classList.remove('open');
-    overlay.classList.remove('open');
-  });
+document.getElementById('globalModal')?.addEventListener('click', e => {
+  if (e.target === e.currentTarget) hideModal();
+});
+
+/* ── CONFIRM DELETE ── */
+function confirmDelete(msg, cb) {
+  showModal('Confirm Delete',
+    `<p style="font-size:14px;color:var(--clr-body)">${msg}</p>`,
+    `<button class="btn btn-ghost" onclick="hideModal()">Cancel</button>
+     <button class="btn btn-danger" id="confirmDeleteBtn">Delete</button>`
+  );
+  document.getElementById('confirmDeleteBtn').onclick = () => { hideModal(); cb(); };
 }
 
-// ── NOTIFICATIONS ────────────────────────────────────────────
-
-const notifBtn      = document.getElementById('notifBtn');
-const notifDropdown = document.getElementById('notifDropdown');
-const notifBadge    = document.getElementById('notifBadge');
-const notifList     = document.getElementById('notifList');
-const markAllRead   = document.getElementById('markAllRead');
-
-let notifOpen = false;
-
+/* ── NOTIFICATIONS ── */
 async function loadNotifications() {
   try {
     const data = await ajaxGet(`${APP_URL}/api/notifications.php`);
-    if (!data.notifications) return;
+    const list = document.getElementById('notifList');
+    const badge = document.getElementById('notifBadge');
+    if (!list) return;
+    if (badge) badge.textContent = data.unread > 0 ? data.unread : '';
 
-    const count = data.unread;
-    notifBadge.style.display = count > 0 ? 'block' : 'none';
-
-    if (data.notifications.length === 0) {
-      notifList.innerHTML = `<div class="notif-empty"><i class="bi bi-bell-slash"></i><p>No notifications yet</p></div>`;
+    if (!data.notifications?.length) {
+      list.innerHTML = '<div class="notif-empty"><i class="bi bi-bell-slash" style="font-size:24px;display:block;margin-bottom:8px;opacity:.4"></i>No notifications yet</div>';
       return;
     }
-
-    const typeIcon = { assignment: 'bi-clipboard2-check', announcement: 'bi-megaphone', submission: 'bi-upload', grade: 'bi-star', group: 'bi-people' };
-
-    notifList.innerHTML = data.notifications.map(n => `
-      <div class="notif-item ${n.is_read == 0 ? 'unread' : ''}" data-id="${n.notification_id}" data-link="${n.link || ''}">
-        <div class="notif-item-icon"><i class="bi ${typeIcon[n.type] || 'bi-bell'}"></i></div>
-        <div class="notif-item-body">
-          <div class="notif-item-title">${n.title}</div>
-          <div class="notif-item-msg">${n.message}</div>
-          <div class="notif-item-time">${timeAgo(n.created_at)}</div>
+    list.innerHTML = data.notifications.map(n => `
+      <a href="${n.link || '#'}" class="notif-item ${n.is_read ? '' : 'unread'}">
+        <div class="notif-dot" style="opacity:${n.is_read ? 0 : 1}"></div>
+        <div>
+          <div class="notif-text"><strong>${n.title}</strong><br>${n.message}</div>
+          <div class="notif-time">${n.created_at}</div>
         </div>
-      </div>
-    `).join('');
-
-    $$('.notif-item', notifList).forEach(el => {
-      el.addEventListener('click', () => {
-        const link = el.dataset.link;
-        if (link) window.location.href = link;
-      });
-    });
-  } catch {}
+      </a>`).join('');
+  } catch(e) {}
 }
 
-if (notifBtn) {
-  notifBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    notifOpen = !notifOpen;
-    notifDropdown.classList.toggle('open', notifOpen);
-    if (notifOpen) loadNotifications();
-  });
-}
-
-if (markAllRead) {
-  markAllRead.addEventListener('click', async () => {
-    await ajaxPost(`${APP_URL}/api/notifications.php`, { action: 'mark_read' });
-    notifBadge.style.display = 'none';
-    $$('.notif-item.unread', notifList).forEach(el => el.classList.remove('unread'));
-  });
-}
-
-document.addEventListener('click', (e) => {
-  if (notifOpen && notifBtn && !notifBtn.contains(e.target) && !notifDropdown.contains(e.target)) {
-    notifOpen = false;
-    notifDropdown.classList.remove('open');
+// Bell toggle
+document.getElementById('notifBtn')?.addEventListener('click', async () => {
+  const dropdown = document.getElementById('notifDropdown');
+  dropdown?.classList.toggle('open');
+  if (dropdown?.classList.contains('open')) {
+    await loadNotifications();
+    ajaxPost(`${APP_URL}/api/notifications.php`, { action: 'mark_read' });
+    const badge = document.getElementById('notifBadge');
+    if (badge) badge.textContent = '';
   }
 });
 
-// Poll notifications every 60s
+document.addEventListener('click', e => {
+  if (!e.target.closest('#notifBtn') && !e.target.closest('#notifDropdown')) {
+    document.getElementById('notifDropdown')?.classList.remove('open');
+  }
+});
+
 setInterval(loadNotifications, 60000);
-loadNotifications();
 
-// ── CALENDAR WIDGET ──────────────────────────────────────────
+/* ── CALENDAR WIDGET ── */
+(function initCalendar() {
+  const el = document.getElementById('calendarWidget');
+  if (!el) return;
+  let now = new Date();
 
-(function buildCalendar() {
-  const container = document.getElementById('calendarWidget');
-  if (!container) return;
-
-  let current = new Date();
-  const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-
-  function render(date) {
+  function render(y, m) {
+    const firstDay = new Date(y, m, 1).getDay();
+    const daysInMonth = new Date(y, m+1, 0).getDate();
     const today = new Date();
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const prevDays = new Date(year, month, 0).getDate();
+    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
-    let cells = '';
-    for (let i = firstDay - 1; i >= 0; i--) {
-      cells += `<div class="cal-day other-month">${prevDays - i}</div>`;
-    }
-    for (let d = 1; d <= daysInMonth; d++) {
-      const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
-      cells += `<div class="cal-day${isToday ? ' today' : ''}" data-date="${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}">${d}</div>`;
-    }
-    const remaining = 42 - firstDay - daysInMonth;
-    for (let d = 1; d <= remaining && d <= 14; d++) {
-      cells += `<div class="cal-day other-month">${d}</div>`;
-    }
-
-    container.innerHTML = `
-      <div class="cal-header">
-        <span class="cal-month">${MONTHS[month]} ${year}</span>
-        <div style="display:flex;gap:4px">
-          <button class="cal-nav-btn" id="calPrev"><i class="bi bi-chevron-left"></i></button>
-          <button class="cal-nav-btn" id="calNext"><i class="bi bi-chevron-right"></i></button>
-        </div>
-      </div>
-      <div class="cal-grid">
-        ${DAYS.map(d => `<div class="cal-dow">${d}</div>`).join('')}
-        ${cells}
-      </div>
-    `;
-
-    document.getElementById('calPrev').addEventListener('click', () => {
-      current = new Date(year, month - 1, 1);
-      render(current);
+    let html = `<div class="cal-header">
+      <button class="icon-btn" id="calPrev"><i class="bi bi-chevron-left"></i></button>
+      <span class="cal-month">${monthNames[m]} ${y}</span>
+      <button class="icon-btn" id="calNext"><i class="bi bi-chevron-right"></i></button>
+    </div>
+    <div class="cal-grid">
+      ${['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>`<div class="cal-day-label">${d}</div>`).join('')}
+      ${Array(firstDay).fill('<div></div>').join('')}
+      ${Array.from({length:daysInMonth},(_,i)=>{
+        const d = i+1;
+        const isToday = y===today.getFullYear()&&m===today.getMonth()&&d===today.getDate();
+        return `<div class="cal-day${isToday?' today':''}">${d}</div>`;
+      }).join('')}
+    </div>`;
+    el.innerHTML = html;
+    document.getElementById('calPrev')?.addEventListener('click',()=>{
+      const d=new Date(y,m-1,1); render(d.getFullYear(),d.getMonth());
     });
-    document.getElementById('calNext').addEventListener('click', () => {
-      current = new Date(year, month + 1, 1);
-      render(current);
+    document.getElementById('calNext')?.addEventListener('click',()=>{
+      const d=new Date(y,m+1,1); render(d.getFullYear(),d.getMonth());
     });
   }
-
-  render(current);
+  render(now.getFullYear(), now.getMonth());
 })();
 
-// ── UPCOMING ASSIGNMENTS WIDGET ──────────────────────────────
-
-async function loadUpcomingWidget() {
-  const el = document.getElementById('upcomingWidget');
+/* ── UPCOMING WIDGET ── */
+async function loadUpcoming() {
+  const el = document.getElementById('upcomingList');
   if (!el) return;
   try {
     const data = await ajaxGet(`${APP_URL}/api/upcoming.php`);
-    if (!data.assignments || data.assignments.length === 0) {
-      el.innerHTML = `<div class="empty-state" style="padding:16px"><i class="bi bi-check2-all"></i><p>All caught up!</p></div>`;
+    if (!data.upcoming?.length) {
+      el.innerHTML = '<div style="text-align:center;padding:16px;font-size:12px;color:var(--clr-muted)">No upcoming assignments</div>';
       return;
     }
-
-    const now = Date.now();
-    el.innerHTML = data.assignments.map(a => {
-      const dl = new Date(a.deadline).getTime();
-      const diff = dl - now;
-      const isSubmitted = a.submission_status === 'Submitted' || a.submission_status === 'Graded';
-      const isLate = diff < 0;
-      const isSoon = diff < 86400000 && !isLate;
-
-      const cls = isSubmitted ? 'submitted' : (isLate ? 'late' : 'pending');
-      const pct = isSubmitted ? '✓' : (isLate ? '!' : '–');
-      const circleClass = cls === 'pending' ? 'dark' : '';
-      const titleClass  = cls === 'pending' ? 'dark' : '';
-      const metaClass   = cls === 'pending' ? 'dark' : '';
-      const arrowClass  = cls === 'pending' ? 'dark' : '';
-
-      const dlStr = isLate ? 'Past due' : (isSoon ? 'Due soon' : new Date(a.deadline).toLocaleDateString('en-US', {month:'short', day:'numeric'}));
-
-      return `
-        <a href="${APP_URL}/assignments.php?id=${a.assignment_id}" class="progress-item ${cls}" style="text-decoration:none">
-          <div class="progress-circle ${circleClass}">${pct}</div>
-          <div class="progress-info">
-            <div class="progress-title ${titleClass}">${a.title}</div>
-            <div class="progress-meta ${metaClass}">${a.subject_code} · ${dlStr}</div>
-          </div>
-          <i class="bi bi-chevron-right progress-arrow ${arrowClass}"></i>
-        </a>`;
+    const colors = { overdue: 'var(--clr-danger)', soon: 'var(--clr-warning)', ok: 'var(--clr-success)' };
+    el.innerHTML = data.upcoming.map(a => {
+      const dl = new Date(a.deadline);
+      const diff = Math.ceil((dl - Date.now()) / 86400000);
+      const color = diff < 0 ? colors.overdue : diff <= 2 ? colors.soon : colors.ok;
+      const label = diff < 0 ? 'Overdue' : diff === 0 ? 'Due today' : `${diff}d left`;
+      return `<a href="${APP_URL}/classroom.php?id=${a.classroom_id}&tab=assignments" class="upcoming-item">
+        <div class="upcoming-dot" style="background:${color}"></div>
+        <div>
+          <div class="upcoming-title">${a.title}</div>
+          <div class="upcoming-meta">${a.classroom_name} · <span style="color:${color}">${label}</span></div>
+        </div>
+      </a>`;
     }).join('');
-  } catch {
-    el.innerHTML = `<div class="empty-state" style="padding:12px"><p>Failed to load</p></div>`;
+  } catch(e) {
+    if (el) el.innerHTML = '<div style="text-align:center;padding:12px;font-size:12px;color:var(--clr-muted)">Failed to load</div>';
   }
 }
+loadUpcoming();
 
-loadUpcomingWidget();
-
-// ── GLOBAL SEARCH ────────────────────────────────────────────
-
-const searchInput   = document.getElementById('globalSearch');
+/* ── GLOBAL SEARCH ── */
+let searchTimeout;
+const searchInput = document.getElementById('globalSearch');
 const searchResults = document.getElementById('searchResults');
 
-const doSearch = debounce(async (q) => {
-  if (q.length < 2) { searchResults.style.display = 'none'; return; }
-  try {
-    const data = await ajaxGet(`${APP_URL}/api/search.php`, { q });
-    if (!data.results || data.results.length === 0) {
-      searchResults.innerHTML = `<div class="search-result-item"><span style="color:var(--clr-text-muted);font-size:13px">No results for "${q}"</span></div>`;
-      searchResults.style.display = 'block';
-      return;
-    }
-    const typeIcon = { assignment: 'bi-clipboard2-check', announcement: 'bi-megaphone', subject: 'bi-journal-bookmark', group: 'bi-people' };
-    const typeColor = { assignment: '#8A70D6', announcement: '#E8A838', subject: '#5BAEE8', group: '#5CB85C' };
-    searchResults.innerHTML = data.results.map(r => `
-      <a href="${r.url}" class="search-result-item">
-        <div class="sr-icon" style="background:${typeColor[r.type]}20;color:${typeColor[r.type]}"><i class="bi ${typeIcon[r.type]}"></i></div>
-        <div>
-          <div class="sr-label">${r.title}</div>
-          <div class="sr-meta">${r.subtitle || r.type}</div>
-        </div>
-      </a>
-    `).join('');
-    searchResults.style.display = 'block';
-  } catch {}
-}, 350);
-
-if (searchInput) {
-  searchInput.addEventListener('input', e => doSearch(e.target.value.trim()));
-  searchInput.addEventListener('focus', () => { if (searchInput.value.trim().length > 1) searchResults.style.display = 'block'; });
-  document.addEventListener('click', (e) => {
-    if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
-      searchResults.style.display = 'none';
-    }
-  });
-}
-
-// ── MODAL HELPER ─────────────────────────────────────────────
-
-const globalModal = new bootstrap.Modal(document.getElementById('globalModal'));
-
-function showModal(title, bodyHTML, footerHTML = '') {
-  document.getElementById('globalModalTitle').textContent = title;
-  document.getElementById('globalModalBody').innerHTML = bodyHTML;
-  document.getElementById('globalModalFooter').innerHTML = footerHTML;
-  globalModal.show();
-}
-
-function hideModal() { globalModal.hide(); }
-
-// ── CONFIRM DELETE ───────────────────────────────────────────
-
-function confirmDelete(message, onConfirm) {
-  showModal(
-    'Confirm Delete',
-    `<div style="text-align:center;padding:12px 0">
-       <i class="bi bi-exclamation-triangle-fill" style="font-size:42px;color:var(--clr-danger);display:block;margin-bottom:12px"></i>
-       <p style="font-size:15px">${message}</p>
-     </div>`,
-    `<button class="btn-outline-ch" onclick="hideModal()">Cancel</button>
-     <button class="btn-danger-ch" id="confirmDeleteBtn">Delete</button>`
-  );
-  document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
-    hideModal();
-    await onConfirm();
-  });
-}
-
-// ── FILE UPLOAD DRAG & DROP ──────────────────────────────────
-
-document.addEventListener('DOMContentLoaded', () => {
-  $$('.file-drop-zone').forEach(zone => {
-    const input = zone.querySelector('input[type=file]');
-    zone.addEventListener('click', () => input?.click());
-    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
-    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
-    zone.addEventListener('drop', e => {
-      e.preventDefault();
-      zone.classList.remove('drag-over');
-      if (input && e.dataTransfer.files.length) {
-        input.files = e.dataTransfer.files;
-        const fname = zone.querySelector('.file-name');
-        if (fname) fname.textContent = e.dataTransfer.files[0].name;
-      }
-    });
-    input?.addEventListener('change', () => {
-      const fname = zone.querySelector('.file-name');
-      if (fname && input.files.length) fname.textContent = input.files[0].name;
-    });
-  });
+searchInput?.addEventListener('input', function() {
+  clearTimeout(searchTimeout);
+  const q = this.value.trim();
+  if (q.length < 2) { searchResults && (searchResults.style.display='none'); return; }
+  searchTimeout = setTimeout(async () => {
+    try {
+      const data = await ajaxGet(`${APP_URL}/api/search.php`, { q });
+      if (!searchResults) return;
+      if (!data.results?.length) { searchResults.style.display='none'; return; }
+      const icons = { classroom:'bi-grid-3x3-gap-fill', assignment:'bi-journal-text', announcement:'bi-megaphone-fill', group:'bi-people-fill' };
+      searchResults.innerHTML = data.results.map(r=>`
+        <a href="${APP_URL}/${r.url}" class="search-result-item">
+          <div class="search-result-icon"><i class="bi ${icons[r.type]||'bi-search'}"></i></div>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--clr-dark)">${r.title}</div>
+            <div style="font-size:11px;color:var(--clr-muted)">${r.subtitle}</div>
+          </div>
+        </a>`).join('');
+      searchResults.style.display='block';
+    } catch(e){}
+  }, 320);
 });
 
-// Expose helpers globally
-window.toast = toast;
-window.ajaxPost = ajaxPost;
-window.ajaxGet = ajaxGet;
-window.showModal = showModal;
-window.hideModal = hideModal;
-window.confirmDelete = confirmDelete;
+document.addEventListener('click', e => {
+  if (!e.target.closest('#globalSearch') && !e.target.closest('#searchResults')) {
+    if(searchResults) searchResults.style.display='none';
+  }
+});
+
+/* ── MOBILE SIDEBAR TOGGLE ── */
+document.getElementById('sidebarToggle')?.addEventListener('click', () => {
+  document.querySelector('.sidebar')?.classList.toggle('open');
+});
+
+/* ── COPY JOIN CODE ── */
+function copyCode(code) {
+  navigator.clipboard.writeText(code).then(() => toast('Join code copied!', 'success'));
+}
+
+/* ── FILE DRAG & DROP ── */
+document.querySelectorAll('.drop-zone').forEach(zone => {
+  const input = zone.querySelector('input[type=file]');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    if (input && e.dataTransfer.files.length) {
+      input.files = e.dataTransfer.files;
+      zone.querySelector('.drop-label') && (zone.querySelector('.drop-label').textContent = e.dataTransfer.files[0].name);
+    }
+  });
+  zone.addEventListener('click', () => input?.click());
+  input?.addEventListener('change', () => {
+    if (input.files[0]) {
+      zone.querySelector('.drop-label') && (zone.querySelector('.drop-label').textContent = input.files[0].name);
+    }
+  });
+});

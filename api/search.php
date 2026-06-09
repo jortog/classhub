@@ -1,115 +1,54 @@
 <?php
-// ============================================================
-// api/search.php – Global search across subjects, assignments, announcements
-// ============================================================
+// api/search.php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../src/models/UserModel.php';
-
 AuthMiddleware::requireAuth();
 
-$userId = $_SESSION['user_id'];
-$role   = userRole();
 $q      = trim($_GET['q'] ?? '');
-
-if (strlen($q) < 2) {
-    jsonResponse(['results' => [], 'total' => 0]);
-}
-
-$pdo    = Database::getInstance();
-$search = '%' . $q . '%';
+$userId = currentUserId();
 $results = [];
 
-// ── Search subjects ────────────────────────────────────────
-if ($role === 'Instructor') {
-    $stmt = $pdo->prepare("
-        SELECT 'subject' AS type, subject_id AS id, subject_code AS code, subject_name AS title, '' AS detail
-        FROM subjects
-        WHERE instructor_id = :uid AND (subject_code LIKE :q OR subject_name LIKE :q)
-        LIMIT 5
-    ");
-} else {
-    $stmt = $pdo->prepare("
-        SELECT 'subject' AS type, s.subject_id AS id, s.subject_code AS code, s.subject_name AS title, '' AS detail
-        FROM subjects s
-        JOIN subject_enrollments se ON se.subject_id = s.subject_id AND se.user_id = :uid
-        WHERE s.subject_code LIKE :q OR s.subject_name LIKE :q
-        LIMIT 5
-    ");
-}
-$stmt->execute([':uid' => $userId, ':q' => $search]);
-foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-    $results[] = ['type' => 'subject', 'id' => $row['id'], 'title' => $row['title'], 'subtitle' => $row['code'], 'url' => 'subjects.php?id=' . $row['id']];
-}
+if (strlen($q) >= 2) {
+    $like = '%' . $q . '%';
 
-// ── Search assignments ─────────────────────────────────────
-if ($role === 'Instructor') {
-    $stmt = $pdo->prepare("
-        SELECT a.assignment_id, a.title, s.subject_code
-        FROM assignments a
-        JOIN subjects s ON s.subject_id = a.subject_id
-        WHERE s.instructor_id = :uid AND a.title LIKE :q
-        LIMIT 5
-    ");
-} else {
-    $stmt = $pdo->prepare("
-        SELECT a.assignment_id, a.title, s.subject_code
-        FROM assignments a
-        JOIN subjects s ON s.subject_id = a.subject_id
-        JOIN subject_enrollments se ON se.subject_id = s.subject_id AND se.user_id = :uid
-        WHERE a.title LIKE :q AND a.status != 'Draft'
-        LIMIT 5
-    ");
-}
-$stmt->execute([':uid' => $userId, ':q' => $search]);
-foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-    $results[] = ['type' => 'assignment', 'id' => $row['assignment_id'], 'title' => $row['title'], 'subtitle' => $row['subject_code'], 'url' => 'assignments.php?id=' . $row['assignment_id']];
-}
-
-// ── Search announcements ───────────────────────────────────
-if ($role === 'Instructor') {
-    $stmt = $pdo->prepare("
-        SELECT a.announcement_id, a.title, s.subject_code
-        FROM announcements a
-        JOIN subjects s ON s.subject_id = a.subject_id
-        WHERE a.posted_by = :uid AND (a.title LIKE :q OR a.content LIKE :q)
-        LIMIT 5
-    ");
-} else {
-    $stmt = $pdo->prepare("
-        SELECT a.announcement_id, a.title, s.subject_code
-        FROM announcements a
-        JOIN subjects s ON s.subject_id = a.subject_id
-        JOIN subject_enrollments se ON se.subject_id = s.subject_id AND se.user_id = :uid
-        WHERE a.title LIKE :q OR a.content LIKE :q
-        LIMIT 5
-    ");
-}
-$stmt->execute([':uid' => $userId, ':q' => $search]);
-foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-    $results[] = ['type' => 'announcement', 'id' => $row['announcement_id'], 'title' => $row['title'], 'subtitle' => $row['subject_code'], 'url' => 'announcements.php'];
-}
-
-// ── Search groups (instructor only) ───────────────────────
-if ($role === 'Instructor') {
-    $stmt = $pdo->prepare("
-        SELECT g.group_id, g.group_name, s.subject_code
-        FROM groups g
-        JOIN subjects s ON s.subject_id = g.subject_id
-        WHERE s.instructor_id = :uid AND g.group_name LIKE :q
+    // Classrooms
+    $stmt = db()->prepare('
+        SELECT c.classroom_id, c.name, c.subject_code FROM classrooms c
+        JOIN classroom_members cm ON cm.classroom_id=c.classroom_id AND cm.user_id=?
+        WHERE c.name LIKE ? OR c.subject_code LIKE ?
         LIMIT 4
-    ");
-    $stmt->execute([':uid' => $userId, ':q' => $search]);
-    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        $results[] = ['type' => 'group', 'id' => $row['group_id'], 'title' => $row['group_name'], 'subtitle' => $row['subject_code'], 'url' => 'groups.php'];
+    ');
+    $stmt->execute([$userId, $like, $like]);
+    foreach ($stmt->fetchAll() as $r) {
+        $results[] = ['type'=>'classroom','title'=>$r['name'],'subtitle'=>$r['subject_code'] ?? 'Classroom','url'=>'classroom.php?id='.$r['classroom_id']];
+    }
+
+    // Assignments
+    $stmt = db()->prepare('
+        SELECT a.assignment_id, a.title, a.classroom_id, c.name AS classroom_name FROM assignments a
+        JOIN classrooms c ON c.classroom_id=a.classroom_id
+        JOIN classroom_members cm ON cm.classroom_id=a.classroom_id AND cm.user_id=?
+        WHERE a.title LIKE ?
+        LIMIT 4
+    ');
+    $stmt->execute([$userId, $like]);
+    foreach ($stmt->fetchAll() as $r) {
+        $results[] = ['type'=>'assignment','title'=>$r['title'],'subtitle'=>$r['classroom_name'],'url'=>'classroom.php?id='.$r['classroom_id'].'&tab=assignments&view='.$r['assignment_id']];
+    }
+
+    // Announcements
+    $stmt = db()->prepare('
+        SELECT a.announcement_id, a.title, a.classroom_id, c.name AS classroom_name FROM announcements a
+        JOIN classrooms c ON c.classroom_id=a.classroom_id
+        JOIN classroom_members cm ON cm.classroom_id=a.classroom_id AND cm.user_id=?
+        WHERE a.title LIKE ?
+        LIMIT 3
+    ');
+    $stmt->execute([$userId, $like]);
+    foreach ($stmt->fetchAll() as $r) {
+        $results[] = ['type'=>'announcement','title'=>$r['title'],'subtitle'=>$r['classroom_name'],'url'=>'classroom.php?id='.$r['classroom_id'].'&tab=announcements'];
     }
 }
 
-// Icons per type
-$icons = ['subject' => 'bi-book', 'assignment' => 'bi-journal-text', 'announcement' => 'bi-megaphone', 'group' => 'bi-people'];
-foreach ($results as &$r) {
-    $r['icon'] = $icons[$r['type']] ?? 'bi-search';
-}
-unset($r);
-
-jsonResponse(['results' => $results, 'total' => count($results), 'query' => $q]);
+jsonResponse(['success'=>true,'results'=>$results]);

@@ -1,13 +1,6 @@
 <?php
-// ============================================================
-// index.php – Root redirect
-// ============================================================
+// index.php - root redirect
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/app.php';
-
-if (isLoggedIn()) {
-    header('Location: ' . APP_URL . '/dashboard.php');
-} else {
-    header('Location: ' . APP_URL . '/login.php');
-}
-exit;
+if (isLoggedIn()) redirect(APP_URL . '/dashboard.php');
+else redirect(APP_URL . '/login.php');

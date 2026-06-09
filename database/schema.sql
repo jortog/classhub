@@ -1,8 +1,6 @@
 -- ============================================================
--- ClassHub - Classroom Management System
--- Database Schema
--- Polytechnic University of the Philippines
--- COMP 018 – Web Development
+-- ClassHub v2 - Classroom Management System
+-- Polytechnic University of the Philippines · COMP 018
 -- ============================================================
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -12,292 +10,225 @@ USE `classhub`;
 
 -- ============================================================
 -- TABLE: users
--- Stores all system users: students and instructors
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `users` (
-  `user_id`        INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `student_number` VARCHAR(20)  NOT NULL UNIQUE,
-  `first_name`     VARCHAR(60)  NOT NULL,
-  `last_name`      VARCHAR(60)  NOT NULL,
-  `email`          VARCHAR(120) NOT NULL UNIQUE,
-  `password`       VARCHAR(255) NOT NULL,
-  `role`           ENUM('Student','Instructor') NOT NULL DEFAULT 'Student',
-  `avatar`         VARCHAR(255) NULL DEFAULT NULL,
-  `year_level`     VARCHAR(30)  NULL DEFAULT NULL,
-  `is_active`      TINYINT(1)   NOT NULL DEFAULT 1,
-  `created_at`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `user_id`    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `first_name` VARCHAR(60)  NOT NULL,
+  `last_name`  VARCHAR(60)  NOT NULL,
+  `email`      VARCHAR(120) NOT NULL UNIQUE,
+  `password`   VARCHAR(255) NOT NULL,
+  `avatar`     VARCHAR(255) NULL DEFAULT NULL,
+  `bio`        TEXT         NULL DEFAULT NULL,
+  `phone`      VARCHAR(30)  NULL DEFAULT NULL,
+  `is_active`  TINYINT(1)   NOT NULL DEFAULT 1,
+  `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_id`),
-  KEY `idx_role` (`role`),
   KEY `idx_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- TABLE: subjects
--- Courses/subjects managed by instructors
+-- TABLE: classrooms
 -- ============================================================
-CREATE TABLE IF NOT EXISTS `subjects` (
-  `subject_id`   INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `subject_code` VARCHAR(20)  NOT NULL,
-  `subject_name` VARCHAR(120) NOT NULL,
-  `instructor_id` INT UNSIGNED NOT NULL,
-  `description`  TEXT NULL DEFAULT NULL,
-  `color`        VARCHAR(7)   NOT NULL DEFAULT '#8A70D6',
-  `is_active`    TINYINT(1)   NOT NULL DEFAULT 1,
-  `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`subject_id`),
-  KEY `idx_instructor` (`instructor_id`),
-  CONSTRAINT `fk_subjects_instructor`
-    FOREIGN KEY (`instructor_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+CREATE TABLE IF NOT EXISTS `classrooms` (
+  `classroom_id`  INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name`          VARCHAR(120) NOT NULL,
+  `code`          VARCHAR(10)  NOT NULL UNIQUE COMMENT 'Join code',
+  `description`   TEXT         NULL DEFAULT NULL,
+  `subject_code`  VARCHAR(30)  NULL DEFAULT NULL,
+  `schedule`      VARCHAR(100) NULL DEFAULT NULL,
+  `room`          VARCHAR(60)  NULL DEFAULT NULL,
+  `color`         VARCHAR(7)   NOT NULL DEFAULT '#2563EB',
+  `created_by`    INT UNSIGNED NOT NULL,
+  `is_active`     TINYINT(1)   NOT NULL DEFAULT 1,
+  `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`classroom_id`),
+  UNIQUE KEY `uq_code` (`code`),
+  KEY `idx_created_by` (`created_by`),
+  CONSTRAINT `fk_classroom_creator`
+    FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- TABLE: subject_enrollments
--- Many-to-many: students enrolled in subjects
+-- TABLE: classroom_members
+-- role: Admin = full control, Member = view/submit only
 -- ============================================================
-CREATE TABLE IF NOT EXISTS `subject_enrollments` (
-  `enrollment_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `subject_id`    INT UNSIGNED NOT NULL,
-  `student_id`    INT UNSIGNED NOT NULL,
-  `enrolled_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`enrollment_id`),
-  UNIQUE KEY `uq_enrollment` (`subject_id`, `student_id`),
-  KEY `idx_student` (`student_id`),
-  CONSTRAINT `fk_enrollment_subject`
-    FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`subject_id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_enrollment_student`
-    FOREIGN KEY (`student_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+CREATE TABLE IF NOT EXISTS `classroom_members` (
+  `member_id`    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `classroom_id` INT UNSIGNED NOT NULL,
+  `user_id`      INT UNSIGNED NOT NULL,
+  `role`         ENUM('Admin','Member') NOT NULL DEFAULT 'Member',
+  `joined_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`member_id`),
+  UNIQUE KEY `uq_membership` (`classroom_id`, `user_id`),
+  KEY `idx_user` (`user_id`),
+  CONSTRAINT `fk_member_classroom`
+    FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`classroom_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_member_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- TABLE: assignments
--- Assignments posted by instructors per subject
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `assignments` (
-  `assignment_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `subject_id`    INT UNSIGNED NOT NULL,
-  `title`         VARCHAR(200) NOT NULL,
-  `description`   TEXT NULL DEFAULT NULL,
-  `deadline`      DATETIME     NOT NULL,
-  `attachment`    VARCHAR(255) NULL DEFAULT NULL,
-  `max_points`    DECIMAL(5,2) NOT NULL DEFAULT 100.00,
+  `assignment_id` INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  `classroom_id`  INT UNSIGNED  NOT NULL,
+  `title`         VARCHAR(200)  NOT NULL,
+  `description`   TEXT          NULL DEFAULT NULL,
+  `deadline`      DATETIME      NOT NULL,
+  `max_points`    DECIMAL(6,2)  NOT NULL DEFAULT 100,
+  `attachment`    VARCHAR(255)  NULL DEFAULT NULL,
   `status`        ENUM('Draft','Published','Closed') NOT NULL DEFAULT 'Published',
-  `created_by`    INT UNSIGNED NOT NULL,
-  `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `created_by`    INT UNSIGNED  NOT NULL,
+  `created_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`assignment_id`),
-  KEY `idx_subject` (`subject_id`),
-  KEY `idx_created_by` (`created_by`),
-  KEY `idx_deadline` (`deadline`),
-  CONSTRAINT `fk_assignment_subject`
-    FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`subject_id`) ON DELETE CASCADE,
+  KEY `idx_classroom` (`classroom_id`),
+  CONSTRAINT `fk_assignment_classroom`
+    FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`classroom_id`) ON DELETE CASCADE,
   CONSTRAINT `fk_assignment_creator`
     FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- TABLE: submissions
--- Student file submissions per assignment
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `submissions` (
-  `submission_id`   INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `assignment_id`   INT UNSIGNED NOT NULL,
-  `student_id`      INT UNSIGNED NOT NULL,
-  `file_path`       VARCHAR(255) NULL DEFAULT NULL,
-  `original_name`   VARCHAR(255) NULL DEFAULT NULL,
-  `submission_date` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `status`          ENUM('Submitted','Late','Graded','Returned') NOT NULL DEFAULT 'Submitted',
-  `grade`           DECIMAL(5,2) NULL DEFAULT NULL,
-  `feedback`        TEXT NULL DEFAULT NULL,
-  `updated_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `submission_id`   INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  `assignment_id`   INT UNSIGNED  NOT NULL,
+  `user_id`         INT UNSIGNED  NOT NULL,
+  `file_path`       VARCHAR(255)  NULL DEFAULT NULL,
+  `original_name`   VARCHAR(255)  NULL DEFAULT NULL,
+  `submission_date` DATETIME      NULL DEFAULT NULL,
+  `status`          ENUM('Pending','Submitted','Late','Graded') NOT NULL DEFAULT 'Pending',
+  `grade`           DECIMAL(6,2)  NULL DEFAULT NULL,
+  `feedback`        TEXT          NULL DEFAULT NULL,
   PRIMARY KEY (`submission_id`),
-  UNIQUE KEY `uq_submission` (`assignment_id`, `student_id`),
-  KEY `idx_student` (`student_id`),
+  UNIQUE KEY `uq_submission` (`assignment_id`, `user_id`),
+  KEY `idx_user` (`user_id`),
   CONSTRAINT `fk_submission_assignment`
     FOREIGN KEY (`assignment_id`) REFERENCES `assignments` (`assignment_id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_submission_student`
-    FOREIGN KEY (`student_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+  CONSTRAINT `fk_submission_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- TABLE: announcements
--- Instructor posts announcements per subject
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `announcements` (
   `announcement_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `subject_id`      INT UNSIGNED NOT NULL,
+  `classroom_id`    INT UNSIGNED NOT NULL,
   `title`           VARCHAR(200) NOT NULL,
-  `content`         TEXT NOT NULL,
-  `posted_by`       INT UNSIGNED NOT NULL,
+  `content`         TEXT         NOT NULL,
   `is_pinned`       TINYINT(1)   NOT NULL DEFAULT 0,
+  `posted_by`       INT UNSIGNED NOT NULL,
   `created_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`announcement_id`),
-  KEY `idx_subject` (`subject_id`),
-  KEY `idx_posted_by` (`posted_by`),
-  CONSTRAINT `fk_announce_subject`
-    FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`subject_id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_announce_poster`
-    FOREIGN KEY (`posted_by`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+  KEY `idx_classroom` (`classroom_id`),
+  CONSTRAINT `fk_announcement_classroom`
+    FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`classroom_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- TABLE: groups
--- Study groups per subject, created by instructor
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `groups` (
   `group_id`    INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `subject_id`  INT UNSIGNED NOT NULL,
+  `classroom_id` INT UNSIGNED NOT NULL,
   `group_name`  VARCHAR(100) NOT NULL,
-  `description` TEXT NULL DEFAULT NULL,
+  `description` TEXT         NULL DEFAULT NULL,
   `created_by`  INT UNSIGNED NOT NULL,
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`group_id`),
-  KEY `idx_subject` (`subject_id`),
-  CONSTRAINT `fk_group_subject`
-    FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`subject_id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_group_creator`
-    FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+  KEY `idx_classroom` (`classroom_id`),
+  CONSTRAINT `fk_group_classroom`
+    FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`classroom_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- TABLE: group_members
--- Students belonging to groups
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `group_members` (
   `group_member_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `group_id`        INT UNSIGNED NOT NULL,
-  `student_id`      INT UNSIGNED NOT NULL,
+  `user_id`         INT UNSIGNED NOT NULL,
   `joined_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`group_member_id`),
-  UNIQUE KEY `uq_group_member` (`group_id`, `student_id`),
-  KEY `idx_student` (`student_id`),
+  UNIQUE KEY `uq_group_member` (`group_id`, `user_id`),
   CONSTRAINT `fk_gm_group`
     FOREIGN KEY (`group_id`) REFERENCES `groups` (`group_id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_gm_student`
-    FOREIGN KEY (`student_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+  CONSTRAINT `fk_gm_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- TABLE: notifications (bonus feature for bell icon)
+-- TABLE: notifications
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `notifications` (
   `notification_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id`         INT UNSIGNED NOT NULL,
-  `type`            ENUM('assignment','announcement','submission','grade','group') NOT NULL,
+  `type`            VARCHAR(30)  NOT NULL DEFAULT 'info',
   `title`           VARCHAR(200) NOT NULL,
-  `message`         TEXT NOT NULL,
+  `message`         TEXT         NOT NULL,
   `link`            VARCHAR(255) NULL DEFAULT NULL,
   `is_read`         TINYINT(1)   NOT NULL DEFAULT 0,
   `created_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`notification_id`),
   KEY `idx_user` (`user_id`),
-  KEY `idx_read` (`is_read`),
   CONSTRAINT `fk_notif_user`
     FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- SEED DATA - Demo Users
+-- SEED DATA
 -- ============================================================
 
-INSERT INTO `users` (`student_number`, `first_name`, `last_name`, `email`, `password`, `role`, `year_level`) VALUES
--- password: Admin@123
-('2024-00001', 'Maria', 'Santos', 'instructor@classhub.edu', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Instructor', NULL),
--- password: Student@123
-('2021-00001', 'Angel',   'Fajardo',  'angel@classhub.edu',   '$2y$12$tLJDMTbFbNsj4GxGH7lXhOYWnjdYSK.bM8eLCCyvlQvEBVqG8bWdC', 'Student', '4th year BSCS'),
-('2021-00002', 'Marco',   'Reyes',    'marco@classhub.edu',   '$2y$12$tLJDMTbFbNsj4GxGH7lXhOYWnjdYSK.bM8eLCCyvlQvEBVqG8bWdC', 'Student', '4th year BSCS'),
-('2021-00003', 'Sofia',   'Cruz',     'sofia@classhub.edu',   '$2y$12$tLJDMTbFbNsj4GxGH7lXhOYWnjdYSK.bM8eLCCyvlQvEBVqG8bWdC', 'Student', '4th year BSCS'),
-('2021-00004', 'Luis',    'Garcia',   'luis@classhub.edu',    '$2y$12$tLJDMTbFbNsj4GxGH7lXhOYWnjdYSK.bM8eLCCyvlQvEBVqG8bWdC', 'Student', '4th year BSCS'),
-('2021-00005', 'Camille', 'Torres',   'camille@classhub.edu', '$2y$12$tLJDMTbFbNsj4GxGH7lXhOYWnjdYSK.bM8eLCCyvlQvEBVqG8bWdC', 'Student', '4th year BSCS');
+-- Demo users (password: Admin@123 for all)
+INSERT INTO `users` (`first_name`, `last_name`, `email`, `password`) VALUES
+('John', 'Ramiro',   'john@classhub.edu',   '$2b$10$S4.ltNCpgDJ3.wBfyfFBy.A2aPGiRMbzrZ1tu4OTj7rIF7cjAjZQq'),
+('Angel', 'Fajardo', 'angel@classhub.edu',  '$2b$10$53HjuE0CXP7PPz57TMVpyO4y9OLoWoARY5Hp/bzY2jBvtN.uolBVK'),
+('Marco', 'Reyes',   'marco@classhub.edu',  '$2b$10$53HjuE0CXP7PPz57TMVpyO4y9OLoWoARY5Hp/bzY2jBvtN.uolBVK'),
+('Sofia', 'Cruz',    'sofia@classhub.edu',  '$2b$10$53HjuE0CXP7PPz57TMVpyO4y9OLoWoARY5Hp/bzY2jBvtN.uolBVK'),
+('Carl',  'Melegrito','carl@classhub.edu',  '$2b$10$53HjuE0CXP7PPz57TMVpyO4y9OLoWoARY5Hp/bzY2jBvtN.uolBVK');
 
-INSERT INTO `subjects` (`subject_code`, `subject_name`, `instructor_id`, `description`, `color`) VALUES
-('COSC 65',  'Architecture and Organization',  1, 'Study of computer architecture, instruction sets, and system organization.', '#8A70D6'),
-('COSC 101', 'Computer Graphics and Design',   1, 'Fundamentals of 2D/3D graphics, rendering, and design principles.',         '#6c5fc7'),
-('COSC 95',  'Programming Languages',          1, 'Theory, design, and implementation of programming languages.',              '#9b85e0'),
-('MATH 04',  'Experimental Statistics',        1, 'Applied statistics: hypothesis testing, regression, and data analysis.',    '#7c6dd1'),
-('DCIT 60',  'Methods of Research',            1, 'Research methodology, academic writing, and technical documentation.',      '#b09ae8');
+-- Demo classrooms
+INSERT INTO `classrooms` (`name`, `code`, `description`, `subject_code`, `schedule`, `room`, `color`, `created_by`) VALUES
+('Web Development',                    'COMP016A', 'Web design and development using modern technologies.',                       'COMP 016', 'M/TH 04:30PM-07:30PM', 'S501', '#2563EB', 1),
+('Information Assurance and Security', 'COMP020B', 'Principles of information security, risk management, and data protection.',  'COMP 020', 'T/F 10:30AM-01:30PM',  'S502', '#7C3AED', 1),
+('Software Engineering 1',             'COMP021C', 'Software development lifecycle, design patterns, and project management.',   'COMP 021', 'T/S 01:30PM-04:30PM',  'S503', '#0891B2', 1),
+('Data Mining',                        'COMP035D', 'Data analysis, pattern recognition, and machine learning fundamentals.',     'COMP 035', 'S/S 07:30AM-10:30AM',  'S504', '#059669', 1),
+('Introduction to Artificial Intelligence','COSC304E','Fundamentals of AI, search algorithms, and intelligent systems.',        'COSC 304', 'M/TH 10:30AM-01:30PM', 'S505', '#DC2626', 1);
 
-INSERT INTO `subject_enrollments` (`subject_id`, `student_id`) VALUES
-(1,2),(1,3),(1,4),(1,5),(1,6),
-(2,2),(2,3),(2,4),(2,5),(2,6),
-(3,2),(3,3),(3,4),(3,5),(3,6),
-(4,2),(4,3),(4,4),(4,5),(4,6),
-(5,2),(5,3),(5,4),(5,5),(5,6);
+-- John is Admin of all classrooms
+INSERT INTO `classroom_members` (`classroom_id`, `user_id`, `role`) VALUES
+(1,1,'Admin'),(2,1,'Admin'),(3,1,'Admin'),(4,1,'Admin'),(5,1,'Admin'),
+(1,2,'Member'),(1,3,'Member'),(1,4,'Member'),(1,5,'Member'),
+(2,2,'Member'),(2,3,'Member'),(2,4,'Member'),
+(3,2,'Member'),(3,5,'Member'),
+(4,3,'Member'),(4,4,'Member'),
+(5,2,'Member'),(5,3,'Member'),(5,4,'Member'),(5,5,'Member');
 
-INSERT INTO `assignments` (`subject_id`, `title`, `description`, `deadline`, `max_points`, `status`, `created_by`) VALUES
-(1, 'Lab Exercise 1: Cache Simulation',       'Implement a direct-mapped cache simulator. Submit a zipped project folder.', DATE_ADD(NOW(), INTERVAL 3 DAY),  100, 'Published', 1),
-(1, 'Lab Exercise 2: Pipeline Design',        'Draw and explain a 5-stage pipeline diagram. Submit PDF.',                  DATE_ADD(NOW(), INTERVAL 10 DAY), 100, 'Published', 1),
-(3, 'Assignment 1: Language Comparison',      'Compare Python and Haskell in terms of paradigm, typing, and use cases.',   DATE_ADD(NOW(), INTERVAL 5 DAY),  100, 'Published', 1),
-(3, 'Quiz 1: BNF Grammar',                   'Take the online BNF grammar quiz. Time limit: 30 minutes.',                 DATE_ADD(NOW(), INTERVAL 7 DAY),  50,  'Published', 1),
-(4, 'Problem Set 1: Hypothesis Testing',     'Solve 10 hypothesis testing problems from the textbook.',                   DATE_SUB(NOW(), INTERVAL 2 DAY), 100, 'Published', 1),
-(2, 'Project: 3D Object Rendering',          'Model and render a 3D scene using Blender or Three.js.',                    DATE_ADD(NOW(), INTERVAL 14 DAY), 100, 'Published', 1),
-(5, 'Research Proposal Draft',              'Submit a 2-page research proposal following the IEEE format.',               DATE_SUB(NOW(), INTERVAL 5 DAY), 100, 'Published', 1);
+-- Demo assignments
+INSERT INTO `assignments` (`classroom_id`, `title`, `description`, `deadline`, `max_points`, `status`, `created_by`) VALUES
+(1, 'HTML/CSS Portfolio Page',    'Create a personal portfolio page using HTML and CSS.',                 DATE_ADD(NOW(), INTERVAL 7 DAY),  100, 'Published', 1),
+(1, 'JavaScript Calculator',      'Build a functional calculator using vanilla JavaScript.',              DATE_ADD(NOW(), INTERVAL 14 DAY), 100, 'Published', 1),
+(2, 'Security Risk Assessment',   'Identify and analyze security risks in a given scenario.',             DATE_ADD(NOW(), INTERVAL 5 DAY),  100, 'Published', 1),
+(3, 'UML Diagram',                'Create a complete UML class diagram for a library system.',            DATE_ADD(NOW(), INTERVAL 10 DAY), 100, 'Published', 1),
+(5, 'AI Search Algorithm Report', 'Implement and compare BFS and DFS search algorithms.',                 DATE_ADD(NOW(), INTERVAL 3 DAY),  100, 'Published', 1);
 
-INSERT INTO `announcements` (`subject_id`, `title`, `content`, `posted_by`, `is_pinned`) VALUES
-(1, 'Welcome to COSC 65!', 'Welcome everyone to Architecture and Organization. Please check the course outline and be ready for our first lecture next Monday. All materials will be posted here.', 1, 1),
-(3, 'Schedule Change – May 22', 'Our May 22 session will be moved to May 24 at 2:00 PM due to a faculty event. Please update your schedules accordingly.', 1, 0),
-(4, 'Problem Set 1 Released', 'Problem Set 1 on Hypothesis Testing is now available. Deadline is in 2 days. Late submissions will not be accepted.', 1, 1),
-(5, 'Research Proposal Feedback', 'Initial drafts have been reviewed. Please check the Submissions section for your individual feedback. Most common issue: lack of related literature.', 1, 0),
-(2, 'Project Groups Announced', 'Group assignments for the 3D Rendering Project are now posted under the Groups section. Please coordinate with your group members immediately.', 1, 0);
+-- Demo announcements
+INSERT INTO `announcements` (`classroom_id`, `title`, `content`, `is_pinned`, `posted_by`) VALUES
+(1, 'Welcome to Web Development!',    'Welcome everyone! This classroom will be used for all Web Dev activities. Please check assignments regularly.', 1, 1),
+(1, 'Midterm Schedule',               'Midterm exams will be held on June 20. Please review all topics covered so far.',                               0, 1),
+(2, 'Lab Activity Next Week',         'We will have a hands-on lab activity next meeting. Bring your laptops.',                                        1, 1),
+(5, 'AI Project Groups',              'Project groups have been finalized. Check the Groups tab for your assigned group.',                              0, 1);
 
-INSERT INTO `groups` (`subject_id`, `group_name`, `description`, `created_by`) VALUES
-(1, 'Group Alpha',   'Cache Simulation team - leads the architecture project.',    1),
-(1, 'Group Beta',    'Pipeline Design team.',                                      1),
-(2, 'Group One',     'Computer Graphics project group 1.',                         1),
-(2, 'Group Two',     'Computer Graphics project group 2.',                         1),
-(5, 'Research Team A', 'Research methods group A.',                               1);
-
-INSERT INTO `group_members` (`group_id`, `student_id`) VALUES
-(1,2),(1,3),(2,4),(2,5),(2,6),
-(3,2),(3,4),(4,3),(4,5),
-(5,2),(5,3),(5,4),(5,5),(5,6);
-
-INSERT INTO `submissions` (`assignment_id`, `student_id`, `file_path`, `original_name`, `status`, `grade`, `feedback`) VALUES
-(5, 2, NULL, NULL, 'Submitted', NULL, NULL),
-(5, 3, NULL, NULL, 'Submitted', NULL, NULL),
-(7, 2, NULL, NULL, 'Late', 78.00, 'Good structure but needs more citations.'),
-(7, 3, NULL, NULL, 'Graded', 88.50, 'Well-written proposal. Expand the methodology section.');
-
--- ============================================================
--- ALTER: Add missing columns for settings / subjects detail
--- (Run these only if upgrading from initial schema)
--- ============================================================
-
--- Users: profile extra fields
-ALTER TABLE `users`
-  ADD COLUMN IF NOT EXISTS `bio`     TEXT NULL DEFAULT NULL AFTER `avatar`,
-  ADD COLUMN IF NOT EXISTS `phone`   VARCHAR(30) NULL DEFAULT NULL AFTER `bio`,
-  ADD COLUMN IF NOT EXISTS `program` VARCHAR(80) NULL DEFAULT NULL AFTER `phone`;
-
--- Subjects: schedule / room
-ALTER TABLE `subjects`
-  ADD COLUMN IF NOT EXISTS `schedule` VARCHAR(100) NULL DEFAULT NULL AFTER `color`,
-  ADD COLUMN IF NOT EXISTS `room`     VARCHAR(60)  NULL DEFAULT NULL AFTER `schedule`;
-
-UPDATE `subjects` SET
-  `schedule` = 'MWF 3:30–4:30PM',
-  `room`     = 'Lab 101'
-WHERE subject_code = 'COSC 65';
-
-UPDATE `subjects` SET
-  `schedule` = 'TTh 7:30–9:00AM',
-  `room`     = 'Room 202'
-WHERE subject_code = 'COSC 101';
-
-UPDATE `subjects` SET
-  `schedule` = 'MWF 1:00–2:00PM',
-  `room`     = 'Lab 103'
-WHERE subject_code = 'COSC 95';
-
-UPDATE `subjects` SET
-  `schedule` = 'TTh 10:00–11:30AM',
-  `room`     = 'Room 305'
-WHERE subject_code = 'MATH 04';
-
-UPDATE `subjects` SET
-  `schedule` = 'Fri 1:00–4:00PM',
-  `room`     = 'AVR'
-WHERE subject_code = 'DCIT 60';
+-- Demo submissions
+INSERT INTO `submissions` (`assignment_id`, `user_id`, `status`, `grade`, `submission_date`) VALUES
+(1, 2, 'Graded',    88, NOW()),
+(1, 3, 'Submitted', NULL, NOW()),
+(2, 2, 'Pending',   NULL, NULL),
+(5, 2, 'Graded',    78, NOW());

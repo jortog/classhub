@@ -1,28 +1,24 @@
 <?php
-// ============================================================
-// api/notifications.php – Notification bell endpoint
-// ============================================================
+// api/notifications.php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../src/models/UserModel.php';
-
 AuthMiddleware::requireAuth();
 
-$userId = $_SESSION['user_id'];
-$action = $_GET['action'] ?? 'fetch';
+$userId = currentUserId();
+$body   = json_decode(file_get_contents('php://input'), true) ?: [];
 
-if ($action === 'mark_read') {
-    $body = json_decode(file_get_contents('php://input'), true) ?: [];
-    requireCsrf();
+if (($body['action'] ?? '') === 'mark_read') {
     UserModel::markNotificationsRead($userId);
-    jsonResponse(['success' => true]);
+    jsonResponse(['success'=>true]);
 }
 
-// Default: fetch notifications
-$notifications = UserModel::getNotifications($userId, 15);
-$unread        = UserModel::unreadNotificationCount($userId);
-
+$notifs = UserModel::getNotifications($userId, 15);
+foreach ($notifs as &$n) {
+    $n['created_at'] = timeAgo($n['created_at']);
+}
 jsonResponse([
-    'notifications' => $notifications,
-    'unread'        => $unread,
+    'success'       => true,
+    'unread'        => UserModel::unreadNotifications($userId),
+    'notifications' => $notifs,
 ]);
