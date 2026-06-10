@@ -1,9 +1,9 @@
 <?php
-require_once __DIR__ . '/config/database.php';
-require_once __DIR__ . '/config/app.php';
-require_once __DIR__ . '/src/models/UserModel.php';
-require_once __DIR__ . '/src/models/ClassroomModel.php';
-require_once __DIR__ . '/src/models/GroupModel.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../src/models/UserModel.php';
+require_once __DIR__ . '/../src/models/ClassroomModel.php';
+require_once __DIR__ . '/../src/models/GroupModel.php';
 AuthMiddleware::requireAuth();
 
 $userId     = currentUserId();
@@ -90,5 +90,5 @@ ob_start();
 
 <?php
 $content = ob_get_clean();
-require_once __DIR__ . '/src/views/layouts/main.php';
+require_once __DIR__ . '/../src/views/layouts/main.php';
 ?>

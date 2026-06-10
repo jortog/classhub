@@ -1,8 +1,8 @@
 <?php
 // api/search.php
-require_once __DIR__ . '/../config/database.php';
-require_once __DIR__ . '/../config/app.php';
-require_once __DIR__ . '/../src/models/UserModel.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../src/models/UserModel.php';
 AuthMiddleware::requireAuth();
 
 $q      = trim($_GET['q'] ?? '');
@@ -29,7 +29,7 @@ if (strlen($q) >= 2) {
         SELECT a.assignment_id, a.title, a.classroom_id, c.name AS classroom_name FROM assignments a
         JOIN classrooms c ON c.classroom_id=a.classroom_id
         JOIN classroom_members cm ON cm.classroom_id=a.classroom_id AND cm.user_id=?
-        WHERE a.title LIKE ?
+        WHERE a.title LIKE ? AND a.status != "Draft"
         LIMIT 4
     ');
     $stmt->execute([$userId, $like]);

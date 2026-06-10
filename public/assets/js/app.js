@@ -3,6 +3,16 @@
 // ============================================================
 
 /* ── AJAX UTILITIES ── */
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;',
+  }[ch]));
+}
+
 async function ajaxPost(url, data = {}) {
   data.csrf_token = window.CSRF_TOKEN || document.querySelector('meta[name=csrf]')?.content || '';
   const res = await fetch(url, {
@@ -73,11 +83,11 @@ async function loadNotifications() {
       return;
     }
     list.innerHTML = data.notifications.map(n => `
-      <a href="${n.link || '#'}" class="notif-item ${n.is_read ? '' : 'unread'}">
+      <a href="${escapeHtml(n.link || '#')}" class="notif-item ${n.is_read ? '' : 'unread'}">
         <div class="notif-dot" style="opacity:${n.is_read ? 0 : 1}"></div>
         <div>
-          <div class="notif-text"><strong>${n.title}</strong><br>${n.message}</div>
-          <div class="notif-time">${n.created_at}</div>
+          <div class="notif-text"><strong>${escapeHtml(n.title)}</strong><br>${escapeHtml(n.message)}</div>
+          <div class="notif-time">${escapeHtml(n.created_at)}</div>
         </div>
       </a>`).join('');
   } catch(e) {}
@@ -159,8 +169,8 @@ async function loadUpcoming() {
       return `<a href="${APP_URL}/classroom.php?id=${a.classroom_id}&tab=assignments" class="upcoming-item">
         <div class="upcoming-dot" style="background:${color}"></div>
         <div>
-          <div class="upcoming-title">${a.title}</div>
-          <div class="upcoming-meta">${a.classroom_name} · <span style="color:${color}">${label}</span></div>
+          <div class="upcoming-title">${escapeHtml(a.title)}</div>
+          <div class="upcoming-meta">${escapeHtml(a.classroom_name)} · <span style="color:${color}">${label}</span></div>
         </div>
       </a>`;
     }).join('');
@@ -186,11 +196,11 @@ searchInput?.addEventListener('input', function() {
       if (!data.results?.length) { searchResults.style.display='none'; return; }
       const icons = { classroom:'bi-grid-3x3-gap-fill', assignment:'bi-journal-text', announcement:'bi-megaphone-fill', group:'bi-people-fill' };
       searchResults.innerHTML = data.results.map(r=>`
-        <a href="${APP_URL}/${r.url}" class="search-result-item">
+        <a href="${APP_URL}/${escapeHtml(String(r.url || '').replace(/^\/+/, ''))}" class="search-result-item">
           <div class="search-result-icon"><i class="bi ${icons[r.type]||'bi-search'}"></i></div>
           <div>
-            <div style="font-size:13px;font-weight:600;color:var(--clr-dark)">${r.title}</div>
-            <div style="font-size:11px;color:var(--clr-muted)">${r.subtitle}</div>
+            <div style="font-size:13px;font-weight:600;color:var(--clr-dark)">${escapeHtml(r.title)}</div>
+            <div style="font-size:11px;color:var(--clr-muted)">${escapeHtml(r.subtitle)}</div>
           </div>
         </a>`).join('');
       searchResults.style.display='block';

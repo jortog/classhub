@@ -2,13 +2,13 @@
 // ============================================================
 // classroom.php — Single Classroom View (Assignments, Announcements, Groups, Members)
 // ============================================================
-require_once __DIR__ . '/config/database.php';
-require_once __DIR__ . '/config/app.php';
-require_once __DIR__ . '/src/models/UserModel.php';
-require_once __DIR__ . '/src/models/ClassroomModel.php';
-require_once __DIR__ . '/src/models/AssignmentModel.php';
-require_once __DIR__ . '/src/models/AnnouncementModel.php';
-require_once __DIR__ . '/src/models/GroupModel.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../src/models/UserModel.php';
+require_once __DIR__ . '/../src/models/ClassroomModel.php';
+require_once __DIR__ . '/../src/models/AssignmentModel.php';
+require_once __DIR__ . '/../src/models/AnnouncementModel.php';
+require_once __DIR__ . '/../src/models/GroupModel.php';
 AuthMiddleware::requireAuth();
 
 $userId      = currentUserId();
@@ -21,6 +21,30 @@ if (!$classroom || !$classroom['my_role']) {
 
 $isAdmin = $classroom['my_role'] === 'Admin';
 $tab     = $_GET['tab'] ?? 'stream';
+
+$getAssignmentInClassroom = function (int $assignmentId) use ($classroomId): array {
+    $assignment = AssignmentModel::getById($assignmentId);
+    if (!$assignment || (int)$assignment['classroom_id'] !== $classroomId) {
+        jsonResponse(['success'=>false,'message'=>'Assignment not found or access denied.'], 403);
+    }
+    return $assignment;
+};
+
+$getAnnouncementInClassroom = function (int $announcementId) use ($classroomId): array {
+    $announcement = AnnouncementModel::getById($announcementId);
+    if (!$announcement || (int)$announcement['classroom_id'] !== $classroomId) {
+        jsonResponse(['success'=>false,'message'=>'Announcement not found or access denied.'], 403);
+    }
+    return $announcement;
+};
+
+$getGroupInClassroom = function (int $groupId) use ($classroomId): array {
+    $group = GroupModel::getById($groupId);
+    if (!$group || (int)$group['classroom_id'] !== $classroomId) {
+        jsonResponse(['success'=>false,'message'=>'Group not found or access denied.'], 403);
+    }
+    return $group;
+};
 
 // AJAX
 if (isset($_GET['_ajax'])) {
@@ -52,15 +76,24 @@ if (isset($_GET['_ajax'])) {
 
     if ($action === 'delete_assignment' && $isAdmin) {
         requireCsrf();
-        AssignmentModel::delete((int)($body['id']??0));
+        $assignment = $getAssignmentInClassroom((int)($body['id']??0));
+        AssignmentModel::delete((int)$assignment['assignment_id']);
         jsonResponse(['success'=>true,'message'=>'Assignment deleted.']);
     }
 
     if ($action === 'grade_submission' && $isAdmin) {
         requireCsrf();
-        AssignmentModel::gradeSubmission((int)($body['assignment_id']??0),(int)($body['user_id']??0),(float)($body['grade']??0),$body['feedback']??'');
+        $assignment = $getAssignmentInClassroom((int)($body['assignment_id']??0));
+        $targetUserId = (int)($body['user_id']??0);
+        if (!ClassroomModel::isMember($classroomId, $targetUserId)) {
+            jsonResponse(['success'=>false,'message'=>'Student is not a member of this classroom.'], 403);
+        }
+        if (!AssignmentModel::getSubmission((int)$assignment['assignment_id'], $targetUserId)) {
+            jsonResponse(['success'=>false,'message'=>'Submission not found.'], 404);
+        }
+        AssignmentModel::gradeSubmission((int)$assignment['assignment_id'],$targetUserId,(float)($body['grade']??0),$body['feedback']??'');
         // Notify student
-        UserModel::pushNotification([(int)($body['user_id']??0)],'grade','Assignment Graded','Your submission has been graded.',APP_URL.'/grades.php');
+        UserModel::pushNotification([$targetUserId],'grade','Assignment Graded','Your submission has been graded.',APP_URL.'/grades.php');
         jsonResponse(['success'=>true,'message'=>'Graded!']);
     }
 
@@ -86,13 +119,15 @@ if (isset($_GET['_ajax'])) {
 
     if ($action === 'delete_announcement' && $isAdmin) {
         requireCsrf();
-        AnnouncementModel::delete((int)($body['id']??0));
+        $announcement = $getAnnouncementInClassroom((int)($body['id']??0));
+        AnnouncementModel::delete((int)$announcement['announcement_id']);
         jsonResponse(['success'=>true,'message'=>'Deleted.']);
     }
 
     if ($action === 'update_announcement' && $isAdmin) {
         requireCsrf();
-        AnnouncementModel::update((int)($body['id']??0),[
+        $announcement = $getAnnouncementInClassroom((int)($body['id']??0));
+        AnnouncementModel::update((int)$announcement['announcement_id'],[
             'title'     => strip_tags($body['title']??''),
             'content'   => strip_tags($body['content']??''),
             'is_pinned' => !empty($body['is_pinned'])?1:0,
@@ -109,19 +144,26 @@ if (isset($_GET['_ajax'])) {
 
     if ($action === 'delete_group' && $isAdmin) {
         requireCsrf();
-        GroupModel::delete((int)($body['id']??0));
+        $group = $getGroupInClassroom((int)($body['id']??0));
+        GroupModel::delete((int)$group['group_id']);
         jsonResponse(['success'=>true,'message'=>'Group deleted.']);
     }
 
     if ($action === 'add_group_member' && $isAdmin) {
         requireCsrf();
-        GroupModel::addMember((int)($body['group_id']??0),(int)($body['user_id']??0));
+        $group = $getGroupInClassroom((int)($body['group_id']??0));
+        $targetUserId = (int)($body['user_id']??0);
+        if (!ClassroomModel::isMember($classroomId, $targetUserId)) {
+            jsonResponse(['success'=>false,'message'=>'User is not a member of this classroom.'], 403);
+        }
+        GroupModel::addMember((int)$group['group_id'],$targetUserId);
         jsonResponse(['success'=>true,'message'=>'Member added!']);
     }
 
     if ($action === 'remove_group_member' && $isAdmin) {
         requireCsrf();
-        GroupModel::removeMember((int)($body['group_id']??0),(int)($body['user_id']??0));
+        $group = $getGroupInClassroom((int)($body['group_id']??0));
+        GroupModel::removeMember((int)$group['group_id'],(int)($body['user_id']??0));
         jsonResponse(['success'=>true,'message'=>'Removed.']);
     }
 
@@ -130,13 +172,22 @@ if (isset($_GET['_ajax'])) {
         requireCsrf();
         $targetId = (int)($body['user_id']??0);
         if ($targetId === $userId) jsonResponse(['success'=>false,'message'=>"You can't change your own role."]);
-        ClassroomModel::setRole($classroomId,$targetId,$body['role']??'Member');
+        if (!ClassroomModel::isMember($classroomId, $targetId)) {
+            jsonResponse(['success'=>false,'message'=>'User is not a member of this classroom.'], 403);
+        }
+        $role = in_array($body['role'] ?? '', ['Admin','Member'], true) ? $body['role'] : 'Member';
+        ClassroomModel::setRole($classroomId,$targetId,$role);
         jsonResponse(['success'=>true,'message'=>'Role updated!']);
     }
 
     if ($action === 'kick_member' && $isAdmin) {
         requireCsrf();
-        ClassroomModel::removeMember($classroomId,(int)($body['user_id']??0));
+        $targetId = (int)($body['user_id']??0);
+        if ($targetId === $userId) jsonResponse(['success'=>false,'message'=>"You can't remove yourself."]);
+        if (!ClassroomModel::isMember($classroomId, $targetId)) {
+            jsonResponse(['success'=>false,'message'=>'User is not a member of this classroom.'], 403);
+        }
+        ClassroomModel::removeMember($classroomId,$targetId);
         jsonResponse(['success'=>true,'message'=>'Member removed.']);
     }
 
@@ -164,10 +215,14 @@ if (isset($_GET['_ajax'])) {
 // File submission (multipart)
 if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['action']) && $_POST['action']==='submit_assignment') {
     if (!isset($_SESSION['user_id'])) redirect(APP_URL.'/login.php');
+    requireCsrf();
     $assignmentId = (int)($_POST['assignment_id']??0);
     $assignment   = AssignmentModel::getById($assignmentId);
     if (!$assignment || $assignment['classroom_id'] != $classroomId) {
         jsonResponse(['success'=>false,'message'=>'Assignment not found.']);
+    }
+    if ($assignment['status'] !== 'Published') {
+        jsonResponse(['success'=>false,'message'=>'This assignment is not accepting submissions.']);
     }
     if (!empty($_FILES['file'])) {
         $uploaded = handleFileUpload($_FILES['file'], UPLOAD_ASSIGNMENTS, ALLOWED_EXTENSIONS);
@@ -188,7 +243,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['action']) && $_POST['ac
 }
 
 // Load data for current tab
-$assignments   = AssignmentModel::getAllForClassroom($classroomId);
+$assignments   = $isAdmin
+    ? AssignmentModel::getAllForClassroom($classroomId)
+    : AssignmentModel::getForClassroom($classroomId);
 $announcements = AnnouncementModel::getForClassroom($classroomId);
 $groups        = GroupModel::getByClassroom($classroomId);
 $members       = ClassroomModel::getMembers($classroomId);
@@ -196,7 +253,13 @@ $members       = ClassroomModel::getMembers($classroomId);
 // Selected assignment detail
 $viewAssignmentId = (int)($_GET['view'] ?? 0);
 $viewAssignment   = $viewAssignmentId ? AssignmentModel::getById($viewAssignmentId) : null;
-$viewSubmissions  = $viewAssignment ? AssignmentModel::getSubmissions($viewAssignmentId) : [];
+if ($viewAssignment && (
+    (int)$viewAssignment['classroom_id'] !== $classroomId
+    || (!$isAdmin && $viewAssignment['status'] === 'Draft')
+)) {
+    redirect(APP_URL . '/classroom.php?id=' . $classroomId . '&tab=assignments');
+}
+$viewSubmissions  = ($viewAssignment && $isAdmin) ? AssignmentModel::getSubmissions($viewAssignmentId) : [];
 $mySubmission     = $viewAssignment ? AssignmentModel::getSubmission($viewAssignmentId, $userId) : null;
 
 $pageTitle  = e($classroom['name']);
@@ -333,6 +396,7 @@ ob_start();
       <?php endif; ?>
       <form id="submitForm" enctype="multipart/form-data">
         <input type="hidden" name="action" value="submit_assignment">
+        <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
         <input type="hidden" name="assignment_id" value="<?= $viewAssignment['assignment_id'] ?>">
         <div class="drop-zone" id="dropZone">
           <i class="bi bi-cloud-upload"></i>
@@ -625,8 +689,8 @@ function deleteAssignment(id) {
 
 function openGradeModal(data) {
   showModal(`Grade: ${data.name}`, `
-    <div class="form-group"><label class="form-label">Score (out of ${data.max})</label><input type="number" id="gScore" class="form-control" value="${data.grade||''}" min="0" max="${data.max}" step="0.5"></div>
-    <div class="form-group"><label class="form-label">Feedback</label><textarea id="gFeedback" class="form-control" rows="3">${data.feedback||''}</textarea></div>
+    <div class="form-group"><label class="form-label">Score (out of ${escapeHtml(data.max)})</label><input type="number" id="gScore" class="form-control" value="${escapeHtml(data.grade || '')}" min="0" max="${escapeHtml(data.max)}" step="0.5"></div>
+    <div class="form-group"><label class="form-label">Feedback</label><textarea id="gFeedback" class="form-control" rows="3">${escapeHtml(data.feedback || '')}</textarea></div>
   `, `<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doGrade">Save Grade</button>`);
   document.getElementById('doGrade').onclick = async () => {
     const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'grade_submission',assignment_id:data.assignment_id,user_id:data.user_id,grade:document.getElementById('gScore').value,feedback:document.getElementById('gFeedback').value});
@@ -650,8 +714,8 @@ function openCreateAnnouncement() {
 
 function editAnnouncement(data) {
   showModal('Edit Announcement',`
-    <div class="form-group"><label class="form-label">Title</label><input type="text" id="eaTitle" class="form-control" value="${data.title}"></div>
-    <div class="form-group"><label class="form-label">Content</label><textarea id="eaContent" class="form-control" rows="4">${data.content}</textarea></div>
+    <div class="form-group"><label class="form-label">Title</label><input type="text" id="eaTitle" class="form-control" value="${escapeHtml(data.title)}"></div>
+    <div class="form-group"><label class="form-label">Content</label><textarea id="eaContent" class="form-control" rows="4">${escapeHtml(data.content)}</textarea></div>
     <div class="form-group" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="eaPin" ${data.is_pinned?'checked':''}><label for="eaPin" style="font-size:13px;font-weight:500">Pinned</label></div>
   `,`<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doEditAnn">Save</button>`);
   document.getElementById('doEditAnn').onclick = async()=>{
@@ -677,7 +741,7 @@ document.getElementById('createGroupBtn')?.addEventListener('click', ()=>{
 });
 
 function addGroupMember(groupId, groupName) {
-  const opts = ALL_MEMBERS.map(m=>`<option value="${m.user_id}">${m.first_name} ${m.last_name}</option>`).join('');
+  const opts = ALL_MEMBERS.map(m=>`<option value="${Number(m.user_id)}">${escapeHtml(`${m.first_name} ${m.last_name}`)}</option>`).join('');
   showModal(`Add Member — ${groupName}`,`
     <div class="form-group"><label class="form-label">Select Member</label><select id="gMemberSel" class="form-control">${opts}</select></div>
   `,`<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doAddGM">Add</button>`);
@@ -750,5 +814,5 @@ function editClassroom() {
 
 <?php
 $content = ob_get_clean();
-require_once __DIR__ . '/src/views/layouts/main.php';
+require_once __DIR__ . '/../src/views/layouts/main.php';
 ?>

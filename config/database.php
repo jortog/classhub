@@ -13,9 +13,12 @@ define('APP_NAME',    'ClassHub');
 define('APP_URL',     getenv('APP_URL') ?: 'http://localhost/classhub');
 define('APP_VERSION', '2.0.0');
 
-define('UPLOAD_DIR',         __DIR__ . '/../assets/uploads/');
-define('UPLOAD_ASSIGNMENTS', __DIR__ . '/../assets/uploads/assignments/');
-define('UPLOAD_AVATARS',     __DIR__ . '/../assets/uploads/avatars/');
+define('BASE_PATH',   dirname(__DIR__));
+define('PUBLIC_PATH', BASE_PATH . '/public');
+
+define('UPLOAD_DIR',         PUBLIC_PATH . '/assets/uploads/');
+define('UPLOAD_ASSIGNMENTS', UPLOAD_DIR . 'assignments/');
+define('UPLOAD_AVATARS',     UPLOAD_DIR . 'avatars/');
 define('UPLOAD_MAX_SIZE',    10 * 1024 * 1024);
 define('ALLOWED_EXTENSIONS', ['pdf','doc','docx','zip','rar','png','jpg','jpeg','jfif','webp','txt','pptx','xlsx']);
 define('AVATAR_EXTENSIONS',  ['jpg','jpeg','jfif','png','webp']);

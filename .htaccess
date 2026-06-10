@@ -1,39 +1,43 @@
+# ClassHub - Apache entrypoint
+# Prefer pointing the virtual host DocumentRoot at public/. These rewrites keep
+# older project-root deployments working while private app code stays blocked.
+
 Options -Indexes
-Options -ExecCGI
+DirectoryIndex public/index.php
 
-# Deny direct access to config and source files
-<FilesMatch "\.(php)$">
-  Order Allow,Deny
-  Allow from all
+<FilesMatch "^\.|(\.(sql|log|md|sh|bak|env))$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Allow,Deny
+        Deny from all
+    </IfModule>
 </FilesMatch>
 
-<FilesMatch "^(database|config|src)">
-  Order Allow,Deny
-  Deny from all
-</FilesMatch>
-
-# Protect sensitive dirs
 <IfModule mod_rewrite.c>
-  RewriteEngine On
-  RewriteRule ^(config|src|database)/ - [F,L]
+    RewriteEngine On
+
+    # Never expose application internals when Apache serves the project root.
+    RewriteRule ^(\.git|config|database|scripts|src)(/|$) - [F,L]
+
+    # Backward-compatible routing: /login.php -> /public/login.php,
+    # /assets/app.css -> /public/assets/app.css, /api/search.php -> /public/api/search.php.
+    RewriteRule ^$ public/index.php [L]
+    RewriteCond %{REQUEST_URI} !/public/
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.+)$ public/$1 [L]
 </IfModule>
 
-# No directory listing
-<IfModule mod_autoindex.c>
-  DirectoryIndex index.php
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
-# Compress text assets
-<IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css application/javascript
-</IfModule>
-
-# Cache static assets
-<IfModule mod_expires.c>
-  ExpiresActive On
-  ExpiresByType text/css         "access plus 7 days"
-  ExpiresByType application/javascript "access plus 7 days"
-  ExpiresByType image/png        "access plus 30 days"
-  ExpiresByType image/jpeg       "access plus 30 days"
-  ExpiresByType image/webp       "access plus 30 days"
+<IfModule mod_php.c>
+    php_flag display_errors Off
+    php_value upload_max_filesize 10M
+    php_value post_max_size 12M
 </IfModule>
