@@ -59,11 +59,11 @@ ob_start();
         <a href="<?= APP_URL ?>/classrooms.php" class="view-all">View All</a>
       </div>
       <?php if (empty($classrooms)): ?>
-      <div class="empty-state" style="padding:28px">
+      <div class="empty-state empty-state-compact">
         <i class="bi bi-grid-3x3-gap"></i>
         <h5>No classrooms yet</h5>
         <p>Join a classroom using a code, or create one.</p>
-        <div style="display:flex;gap:8px;justify-content:center;margin-top:14px">
+        <div class="empty-actions">
           <button class="btn btn-primary" onclick="showJoinModal()"><i class="bi bi-key"></i> Join Classroom</button>
           <button class="btn btn-outline" onclick="showCreateModal()"><i class="bi bi-plus-lg"></i> Create</button>
         </div>
@@ -122,23 +122,6 @@ ob_start();
 
   <!-- ASIDE -->
   <div>
-    <!-- Profile -->
-    <div class="profile-card">
-      <div class="profile-card-avatar">
-        <?php if (!empty($_SESSION['user_avatar'])): ?>
-        <img src="<?= APP_URL ?>/assets/uploads/avatars/<?= e($_SESSION['user_avatar']) ?>" alt="Avatar">
-        <?php else: ?>
-        <?= e(getInitials($_SESSION['first_name']??'U', $_SESSION['last_name']??'')) ?>
-        <?php endif; ?>
-      </div>
-      <div class="profile-card-name"><?= e($_SESSION['full_name'] ?? '') ?></div>
-      <div class="profile-card-email"><?= e($_SESSION['email'] ?? '') ?></div>
-      <div style="margin-top:12px;display:flex;gap:6px;justify-content:center">
-        <a href="<?= APP_URL ?>/classrooms.php" class="btn btn-primary btn-sm"><i class="bi bi-key"></i> Join Class</a>
-        <a href="<?= APP_URL ?>/settings.php" class="btn btn-ghost btn-sm"><i class="bi bi-gear"></i> Settings</a>
-      </div>
-    </div>
-
     <!-- Calendar -->
     <div class="calendar-widget" id="calendarWidget"></div>
 

@@ -84,11 +84,11 @@ ob_start();
   </div>
 
   <?php if (empty($classrooms)): ?>
-  <div class="empty-state">
+  <div class="empty-state empty-state-compact">
     <i class="bi bi-grid-3x3-gap"></i>
     <h5>No classrooms yet</h5>
     <p>Join a classroom using a code from your admin, or create your own.</p>
-    <div style="display:flex;gap:8px;justify-content:center;margin-top:14px">
+    <div class="empty-actions">
       <button class="btn btn-primary" id="joinBtn2"><i class="bi bi-key"></i> Join Classroom</button>
       <button class="btn btn-outline" id="createBtn2"><i class="bi bi-plus-lg"></i> Create</button>
     </div>

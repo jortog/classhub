@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="<?= APP_URL ?>/assets/css/app.css" rel="stylesheet">
+  <link href="<?= APP_URL ?>/assets/css/app.css?v=<?= filemtime(PUBLIC_PATH . '/assets/css/app.css') ?>" rel="stylesheet">
 </head>
 <body>
 
@@ -99,28 +99,6 @@
           </div>
         </div>
 
-        <!-- User avatar dropdown -->
-        <div style="position:relative">
-          <div class="user-avatar" id="userAvatarBtn" title="<?= e($_SESSION['full_name'] ?? '') ?>">
-            <?php if (!empty($_SESSION['user_avatar'])): ?>
-            <img src="<?= APP_URL ?>/assets/uploads/avatars/<?= e($_SESSION['user_avatar']) ?>" alt="Avatar">
-            <?php else: ?>
-            <?= e(getInitials($_SESSION['first_name'] ?? 'U', $_SESSION['last_name'] ?? '')) ?>
-            <?php endif; ?>
-          </div>
-          <div id="userDropdown" style="display:none;position:absolute;top:calc(100%+8px);right:0;width:200px;background:var(--clr-surface);border:1px solid var(--clr-border);border-radius:var(--radius);box-shadow:var(--shadow-lg);z-index:300;overflow:hidden">
-            <div style="padding:12px 14px;border-bottom:1px solid var(--clr-border)">
-              <div style="font-weight:600;font-size:13px;color:var(--clr-dark)"><?= e($_SESSION['full_name'] ?? '') ?></div>
-              <div style="font-size:11px;color:var(--clr-muted)"><?= e($_SESSION['email'] ?? '') ?></div>
-            </div>
-            <a href="<?= APP_URL ?>/settings.php" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--clr-body);text-decoration:none;transition:background .12s" onmouseover="this.style.background='var(--clr-bg)'" onmouseout="this.style.background=''">
-              <i class="bi bi-gear"></i> Settings
-            </a>
-            <a href="<?= APP_URL ?>/logout.php" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--clr-danger);text-decoration:none;transition:background .12s" onmouseover="this.style.background='var(--clr-bg)'" onmouseout="this.style.background=''">
-              <i class="bi bi-box-arrow-right"></i> Log Out
-            </a>
-          </div>
-        </div>
       </div>
     </header>
 
@@ -154,16 +132,5 @@ const CSRF_TOKEN = '<?= csrfToken() ?>';
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= APP_URL ?>/assets/js/app.js"></script>
-<script>
-// User dropdown
-document.getElementById('userAvatarBtn')?.addEventListener('click', e => {
-  e.stopPropagation();
-  const dd = document.getElementById('userDropdown');
-  dd.style.display = dd.style.display === 'none' ? 'block' : 'none';
-});
-document.addEventListener('click', () => {
-  document.getElementById('userDropdown').style.display = 'none';
-});
-</script>
 </body>
 </html>
