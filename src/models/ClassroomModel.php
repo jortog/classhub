@@ -217,6 +217,72 @@ class ClassroomModel {
         return $stmt->fetchAll();
     }
 
+    /** Add a course/subject to a semester. Returns new course_id (0 on duplicate). */
+    public static function addCourse(int $semesterId, array $data): int {
+        try {
+            $stmt = db()->prepare('
+                INSERT INTO classroom_courses (semester_id, subject_code, description, faculty)
+                VALUES (?,?,?,?)
+            ');
+            $stmt->execute([
+                $semesterId,
+                $data['subject_code'],
+                $data['description'],
+                $data['faculty'] !== '' ? $data['faculty'] : null,
+            ]);
+            return (int)db()->lastInsertId();
+        } catch (PDOException) {
+            return 0; // duplicate subject_code in this semester
+        }
+    }
+
+    /** Delete a course (cascades its schedules; nulls assignment/announcement links) */
+    public static function deleteCourse(int $courseId): bool {
+        return db()->prepare('DELETE FROM classroom_courses WHERE course_id=?')->execute([$courseId]);
+    }
+
+    /** Class meeting times for a semester, joined with their course info */
+    public static function getSchedulesForSemester(int $semesterId): array {
+        $stmt = db()->prepare('
+            SELECT sch.schedule_id, sch.course_id, sch.day_of_week, sch.start_time, sch.end_time,
+                   cc.subject_code, cc.description, cc.faculty
+            FROM course_schedules sch
+            JOIN classroom_courses cc ON cc.course_id=sch.course_id
+            WHERE cc.semester_id=?
+            ORDER BY sch.start_time
+        ');
+        $stmt->execute([$semesterId]);
+        return $stmt->fetchAll();
+    }
+
+    /** Add a meeting time to a course */
+    public static function addSchedule(int $courseId, string $day, string $start, ?string $end): int {
+        $stmt = db()->prepare('
+            INSERT INTO course_schedules (course_id, day_of_week, start_time, end_time)
+            VALUES (?,?,?,?)
+        ');
+        $stmt->execute([$courseId, $day, $start, $end]);
+        return (int)db()->lastInsertId();
+    }
+
+    /** Delete a meeting time */
+    public static function deleteSchedule(int $scheduleId): bool {
+        return db()->prepare('DELETE FROM course_schedules WHERE schedule_id=?')->execute([$scheduleId]);
+    }
+
+    /** Verify a schedule row belongs to a classroom */
+    public static function scheduleBelongsToClassroom(int $scheduleId, int $classroomId): bool {
+        $stmt = db()->prepare('
+            SELECT 1
+            FROM course_schedules sch
+            JOIN classroom_courses cc ON cc.course_id=sch.course_id
+            JOIN classroom_semesters cs ON cs.semester_id=cc.semester_id
+            WHERE sch.schedule_id=? AND cs.classroom_id=?
+        ');
+        $stmt->execute([$scheduleId, $classroomId]);
+        return (bool)$stmt->fetch();
+    }
+
     /** Verify a course belongs to a classroom and optionally to a semester */
     public static function courseBelongsToClassroom(int $courseId, int $classroomId, int $semesterId = 0): bool {
         $sql = '

@@ -94,6 +94,25 @@ CREATE TABLE IF NOT EXISTS `classroom_courses` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
+-- TABLE: course_schedules
+-- Individual class meeting times. Each row points at one course
+-- offering and represents one day + time block, so admins can add
+-- and remove meeting times independently of the course record.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS `course_schedules` (
+  `schedule_id`  INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `course_id`    INT UNSIGNED NOT NULL,
+  `day_of_week`  ENUM('SU','M','T','W','TH','F','S') NOT NULL,
+  `start_time`   TIME NOT NULL,
+  `end_time`     TIME NULL DEFAULT NULL,
+  `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`schedule_id`),
+  KEY `idx_course` (`course_id`),
+  CONSTRAINT `fk_schedule_course`
+    FOREIGN KEY (`course_id`) REFERENCES `classroom_courses` (`course_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
 -- TABLE: classroom_members
 -- Membership is section-level. One join grants access to all semester
 -- courses, assignments, announcements, groups, and grades in the section.
@@ -204,6 +223,7 @@ CREATE TABLE IF NOT EXISTS `groups` (
   `group_id`    INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `classroom_id` INT UNSIGNED NOT NULL,
   `semester_id`  INT UNSIGNED NULL DEFAULT NULL,
+  `course_id`    INT UNSIGNED NULL DEFAULT NULL,
   `group_name`  VARCHAR(100) NOT NULL,
   `description` TEXT         NULL DEFAULT NULL,
   `created_by`  INT UNSIGNED NOT NULL,
@@ -211,10 +231,13 @@ CREATE TABLE IF NOT EXISTS `groups` (
   PRIMARY KEY (`group_id`),
   KEY `idx_classroom` (`classroom_id`),
   KEY `idx_semester` (`semester_id`),
+  KEY `idx_course` (`course_id`),
   CONSTRAINT `fk_group_classroom`
     FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`classroom_id`) ON DELETE CASCADE,
   CONSTRAINT `fk_group_semester`
     FOREIGN KEY (`semester_id`) REFERENCES `classroom_semesters` (`semester_id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_group_course`
+    FOREIGN KEY (`course_id`) REFERENCES `classroom_courses` (`course_id`) ON DELETE SET NULL,
   CONSTRAINT `fk_group_creator`
     FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -283,6 +306,23 @@ INSERT INTO `classroom_courses` (`semester_id`, `subject_code`, `description`, `
 (2, 'COSC 304', 'Introduction to Artificial Intelligence', '1 - BSCS 3-1 - M/TH 10:30AM-01:30PM/10:30AM-12:30PM', 'SAGUM, RIA'),
 (2, 'COSC 305', 'CS Thesis Writing 1', '1 - BSCS 3-1 - T/F 06:00PM-09:00PM/06:00PM-08:00PM', 'FABREGAS, ALETA'),
 (2, 'GEED 006', 'Art Appreciation/Pagpapahalaga sa Sining', '1 - BSCS 3-1 - TH 06:00PM-09:00PM', 'CIELO, GERALD CARL');
+
+-- Per-course meeting times (one row per day/time block). Course ids 1-7
+-- correspond to the 2nd-semester courses inserted just above.
+INSERT INTO `course_schedules` (`course_id`, `day_of_week`, `start_time`, `end_time`) VALUES
+(1, 'M',  '16:30:00', '19:30:00'),
+(1, 'TH', '15:00:00', '17:00:00'),
+(2, 'T',  '10:30:00', '13:30:00'),
+(2, 'F',  '13:30:00', '15:30:00'),
+(3, 'T',  '13:30:00', '16:30:00'),
+(3, 'S',  '13:30:00', '15:30:00'),
+(4, 'S',  '07:30:00', '10:30:00'),
+(4, 'S',  '10:30:00', '12:30:00'),
+(5, 'M',  '10:30:00', '13:30:00'),
+(5, 'TH', '10:30:00', '12:30:00'),
+(6, 'T',  '18:00:00', '21:00:00'),
+(6, 'F',  '18:00:00', '20:00:00'),
+(7, 'TH', '18:00:00', '21:00:00');
 
 -- John is Admin of the section classroom; demo students join once.
 INSERT INTO `classroom_members` (`classroom_id`, `user_id`, `role`) VALUES
