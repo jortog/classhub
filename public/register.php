@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ClassHub — Create Account</title>
+  <title>ClassHub - Create Account</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <style>
@@ -83,15 +83,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <a href="<?= APP_URL ?>/login.php" class="nav-brand">
     <div class="brand-ico"><i class="bi bi-mortarboard-fill"></i></div>ClassHub
   </a>
-  <a href="<?= APP_URL ?>/login.php" style="font-size:13px;font-weight:600;color:var(--primary);text-decoration:none">Already have an account? Sign in</a>
 </nav>
 
 <div class="page">
   <!-- LEFT -->
   <div class="left-panel">
-    <div class="left-badge"><i class="bi bi-mortarboard-fill"></i> PUP CCIS · COMP 018</div>
     <h1 class="left-title">Join Your<br>Classroom on<br>ClassHub</h1>
-    <p class="left-desc">Create your account and join classrooms with a code. Access assignments, announcements, and grades — all in one place.</p>
+    <p class="left-desc">Create your account and join classrooms with a code. Access assignments, announcements, and grades in one place.</p>
     <div class="perk-list">
       <div class="perk"><div class="perk-ico"><i class="bi bi-key-fill"></i></div><div><div class="perk-title">Join with a Code</div><div class="perk-desc">Get a classroom code from your admin and join instantly.</div></div></div>
       <div class="perk"><div class="perk-ico"><i class="bi bi-bell-fill"></i></div><div><div class="perk-title">Stay Updated</div><div class="perk-desc">Get real-time notifications for new assignments and announcements.</div></div></div>
