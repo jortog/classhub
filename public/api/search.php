@@ -12,16 +12,36 @@ $results = [];
 if (strlen($q) >= 2) {
     $like = '%' . $q . '%';
 
-    // Classrooms
+    // Classrooms / sections
     $stmt = db()->prepare('
-        SELECT c.classroom_id, c.name, c.subject_code FROM classrooms c
+        SELECT c.classroom_id, c.name, c.section_code, c.program_code FROM classrooms c
         JOIN classroom_members cm ON cm.classroom_id=c.classroom_id AND cm.user_id=?
-        WHERE c.name LIKE ? OR c.subject_code LIKE ?
+        WHERE c.name LIKE ? OR c.section_code LIKE ? OR c.program_code LIKE ?
+        LIMIT 4
+    ');
+    $stmt->execute([$userId, $like, $like, $like]);
+    foreach ($stmt->fetchAll() as $r) {
+        $results[] = ['type'=>'classroom','title'=>$r['name'],'subtitle'=>$r['section_code'] ?? 'Classroom','url'=>'classroom.php?id='.$r['classroom_id']];
+    }
+
+    // Semester courses inside a section
+    $stmt = db()->prepare('
+        SELECT cc.subject_code, cc.description, cs.semester_id, cs.term_name, c.classroom_id, c.name AS classroom_name
+        FROM classroom_courses cc
+        JOIN classroom_semesters cs ON cs.semester_id=cc.semester_id
+        JOIN classrooms c ON c.classroom_id=cs.classroom_id
+        JOIN classroom_members cm ON cm.classroom_id=c.classroom_id AND cm.user_id=?
+        WHERE cc.subject_code LIKE ? OR cc.description LIKE ?
         LIMIT 4
     ');
     $stmt->execute([$userId, $like, $like]);
     foreach ($stmt->fetchAll() as $r) {
-        $results[] = ['type'=>'classroom','title'=>$r['name'],'subtitle'=>$r['subject_code'] ?? 'Classroom','url'=>'classroom.php?id='.$r['classroom_id']];
+        $results[] = [
+            'type'=>'course',
+            'title'=>$r['subject_code'].' - '.$r['description'],
+            'subtitle'=>$r['classroom_name'].' · '.$r['term_name'],
+            'url'=>'classroom.php?id='.$r['classroom_id'].'&tab=courses&sem='.$r['semester_id'],
+        ];
     }
 
     // Assignments

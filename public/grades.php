@@ -93,9 +93,12 @@ ob_start();
       ?>
       <tr>
         <td>
-          <a href="<?= APP_URL ?>/classroom.php?id=<?= $cid ?>&tab=assignments&view=<?= $item['assignment_id'] ?>" style="color:var(--clr-primary);font-weight:600;text-decoration:none">
+          <a href="<?= APP_URL ?>/classroom.php?id=<?= $cid ?>&tab=assignments<?= !empty($item['semester_id']) ? '&sem='.(int)$item['semester_id'] : '' ?>&view=<?= $item['assignment_id'] ?>" style="color:var(--clr-primary);font-weight:600;text-decoration:none">
             <?= e($item['title']) ?>
           </a>
+          <?php if (!empty($item['subject_code'])): ?>
+          <div style="font-size:11px;color:var(--clr-muted);margin-top:2px"><?= e($item['subject_code']) ?></div>
+          <?php endif; ?>
           <?php if ($item['feedback']): ?>
           <div style="font-size:11px;color:var(--clr-muted);margin-top:2px" title="<?= e($item['feedback']) ?>">
             <i class="bi bi-chat-square-text"></i> <?= e(truncate($item['feedback'],40)) ?>

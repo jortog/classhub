@@ -166,11 +166,13 @@ async function loadUpcoming() {
       const diff = Math.ceil((dl - Date.now()) / 86400000);
       const color = diff < 0 ? colors.overdue : diff <= 2 ? colors.soon : colors.ok;
       const label = diff < 0 ? 'Overdue' : diff === 0 ? 'Due today' : `${diff}d left`;
-      return `<a href="${APP_URL}/classroom.php?id=${a.classroom_id}&tab=assignments" class="upcoming-item">
+      const sem = a.semester_id ? `&sem=${encodeURIComponent(a.semester_id)}` : '';
+      const course = a.subject_code ? ` - ${escapeHtml(a.subject_code)}` : '';
+      return `<a href="${APP_URL}/classroom.php?id=${a.classroom_id}&tab=assignments${sem}" class="upcoming-item">
         <div class="upcoming-dot" style="background:${color}"></div>
         <div>
           <div class="upcoming-title">${escapeHtml(a.title)}</div>
-          <div class="upcoming-meta">${escapeHtml(a.classroom_name)} · <span style="color:${color}">${label}</span></div>
+          <div class="upcoming-meta">${escapeHtml(a.classroom_name)}${course} - <span style="color:${color}">${label}</span></div>
         </div>
       </a>`;
     }).join('');
@@ -194,7 +196,7 @@ searchInput?.addEventListener('input', function() {
       const data = await ajaxGet(`${APP_URL}/api/search.php`, { q });
       if (!searchResults) return;
       if (!data.results?.length) { searchResults.style.display='none'; return; }
-      const icons = { classroom:'bi-grid-3x3-gap-fill', assignment:'bi-journal-text', announcement:'bi-megaphone-fill', group:'bi-people-fill' };
+      const icons = { classroom:'bi-grid-3x3-gap-fill', course:'bi-journals', assignment:'bi-journal-text', announcement:'bi-megaphone-fill', group:'bi-people-fill' };
       searchResults.innerHTML = data.results.map(r=>`
         <a href="${APP_URL}/${escapeHtml(String(r.url || '').replace(/^\/+/, ''))}" class="search-result-item">
           <div class="search-result-icon"><i class="bi ${icons[r.type]||'bi-search'}"></i></div>

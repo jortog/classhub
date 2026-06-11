@@ -1,13 +1,26 @@
 <?php
 // ============================================================
-// src/models/GroupModel.php — ClassHub v2
+// src/models/GroupModel.php - ClassHub v2
 // ============================================================
 
 class GroupModel {
 
-    public static function getByClassroom(int $classroomId): array {
-        $stmt = db()->prepare('SELECT * FROM groups WHERE classroom_id=? ORDER BY group_name');
-        $stmt->execute([$classroomId]);
+    public static function getByClassroom(int $classroomId, int $semesterId = 0): array {
+        $where = ['g.classroom_id=?'];
+        $params = [$classroomId];
+        if ($semesterId > 0) {
+            $where[] = '(g.semester_id=? OR g.semester_id IS NULL)';
+            $params[] = $semesterId;
+        }
+
+        $stmt = db()->prepare('
+            SELECT g.*, cs.term_name
+            FROM groups g
+            LEFT JOIN classroom_semesters cs ON cs.semester_id=g.semester_id
+            WHERE ' . implode(' AND ', $where) . '
+            ORDER BY g.group_name
+        ');
+        $stmt->execute($params);
         $groups = $stmt->fetchAll();
         foreach ($groups as &$g) {
             $g['members'] = self::getMembers($g['group_id']);
@@ -16,7 +29,12 @@ class GroupModel {
     }
 
     public static function getById(int $id): array|false {
-        $stmt = db()->prepare('SELECT * FROM groups WHERE group_id=?');
+        $stmt = db()->prepare('
+            SELECT g.*, cs.term_name
+            FROM groups g
+            LEFT JOIN classroom_semesters cs ON cs.semester_id=g.semester_id
+            WHERE g.group_id=?
+        ');
         $stmt->execute([$id]);
         $g = $stmt->fetch();
         if ($g) $g['members'] = self::getMembers($id);
@@ -36,9 +54,13 @@ class GroupModel {
     }
 
     public static function create(array $data): int {
-        $stmt = db()->prepare('INSERT INTO groups (classroom_id,group_name,description,created_by) VALUES (?,?,?,?)');
+        $stmt = db()->prepare('
+            INSERT INTO groups (classroom_id,semester_id,group_name,description,created_by)
+            VALUES (?,?,?,?,?)
+        ');
         $stmt->execute([
             $data['classroom_id'],
+            $data['semester_id'] ?? null,
             $data['group_name'],
             $data['description'] ?? null,
             $data['created_by'],
@@ -48,8 +70,11 @@ class GroupModel {
 
     public static function update(int $id, array $data): bool {
         $fields = []; $params = [];
-        foreach (['group_name','description'] as $f) {
-            if (isset($data[$f])) { $fields[] = "$f=?"; $params[] = $data[$f]; }
+        foreach (['semester_id','group_name','description'] as $f) {
+            if (array_key_exists($f, $data)) {
+                $fields[] = "$f=?";
+                $params[] = $data[$f] === '' ? null : $data[$f];
+            }
         }
         if (empty($fields)) return false;
         $params[] = $id;
@@ -73,9 +98,12 @@ class GroupModel {
 
     public static function getUserGroups(int $classroomId, int $userId): array {
         $stmt = db()->prepare('
-            SELECT g.* FROM groups g
+            SELECT g.*, cs.term_name
+            FROM groups g
             JOIN group_members gm ON gm.group_id=g.group_id AND gm.user_id=?
+            LEFT JOIN classroom_semesters cs ON cs.semester_id=g.semester_id
             WHERE g.classroom_id=?
+            ORDER BY cs.term_order, g.group_name
         ');
         $stmt->execute([$userId, $classroomId]);
         $groups = $stmt->fetchAll();

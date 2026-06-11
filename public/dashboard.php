@@ -73,21 +73,18 @@ ob_start();
         <?php foreach (array_slice($classrooms, 0, 4) as $c): ?>
         <a href="<?= APP_URL ?>/classroom.php?id=<?= $c['classroom_id'] ?>" class="classroom-card">
           <div class="classroom-card-header" style="background:<?= e($c['color']) ?>;color:<?= e($c['color']) ?>">
-            <?php if ($c['subject_code']): ?>
-            <div class="classroom-card-code"><?= e($c['subject_code']) ?></div>
+            <?php if ($c['section_code']): ?>
+            <div class="classroom-card-code"><?= e($c['section_code']) ?></div>
             <?php endif; ?>
             <div class="classroom-card-name"><?= e($c['name']) ?></div>
           </div>
           <div class="classroom-card-body">
-            <?php if ($c['schedule']): ?>
-            <div class="classroom-meta"><i class="bi bi-clock"></i><?= e($c['schedule']) ?></div>
-            <?php endif; ?>
-            <?php if ($c['room']): ?>
-            <div class="classroom-meta"><i class="bi bi-geo-alt"></i><?= e($c['room']) ?></div>
+            <?php if ($c['current_semester']): ?>
+            <div class="classroom-meta"><i class="bi bi-calendar3"></i><?= e($c['current_semester']) ?></div>
             <?php endif; ?>
           </div>
           <div class="classroom-footer">
-            <div class="classroom-stat"><i class="bi bi-people"></i><?= $c['member_count'] ?> members</div>
+            <div class="classroom-stat"><i class="bi bi-people"></i><?= $c['member_count'] ?> members · <?= $c['course_count'] ?> courses</div>
             <span class="classroom-role-badge <?= $c['my_role']==='Admin' ? 'role-admin' : 'role-member' ?>"><?= $c['my_role'] ?></span>
           </div>
         </a>
@@ -144,7 +141,7 @@ function showJoinModal() {
     <p style="font-size:13px;color:var(--clr-muted);margin-bottom:16px">Enter the classroom code provided by your admin.</p>
     <div class="form-group">
       <label class="form-label">Classroom Code</label>
-      <input type="text" id="joinCodeInput" class="form-control" placeholder="e.g. COMP016A" style="text-transform:uppercase;letter-spacing:.1em;font-size:18px;font-weight:700;text-align:center" maxlength="10">
+      <input type="text" id="joinCodeInput" class="form-control" placeholder="e.g. BSCS31A" style="text-transform:uppercase;letter-spacing:.1em;font-size:18px;font-weight:700;text-align:center" maxlength="10">
     </div>
   `, `
     <button class="btn btn-ghost" onclick="hideModal()">Cancel</button>

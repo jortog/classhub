@@ -40,9 +40,10 @@ if (isset($_GET['_ajax'])) {
         $id = ClassroomModel::create([
             'name'         => $name,
             'description'  => strip_tags($body['description'] ?? ''),
-            'subject_code' => strtoupper(strip_tags($body['subject_code'] ?? '')),
-            'schedule'     => strip_tags($body['schedule'] ?? ''),
-            'room'         => strip_tags($body['room'] ?? ''),
+            'section_code' => strtoupper(strip_tags($body['section_code'] ?? $name)),
+            'program_code' => strtoupper(strip_tags($body['program_code'] ?? '')),
+            'year_level'   => (int)($body['year_level'] ?? 0) ?: null,
+            'block'        => strtoupper(strip_tags($body['block'] ?? '')),
             'color'        => in_array($body['color']??'',$colors) ? $body['color'] : $colors[0],
             'created_by'   => $userId,
         ]);
@@ -98,25 +99,22 @@ ob_start();
     <?php foreach ($classrooms as $c): ?>
     <a href="<?= APP_URL ?>/classroom.php?id=<?= $c['classroom_id'] ?>" class="classroom-card">
       <div class="classroom-card-header" style="background:<?= e($c['color']) ?>;color:<?= e($c['color']) ?>">
-        <?php if ($c['subject_code']): ?>
-        <div class="classroom-card-code"><?= e($c['subject_code']) ?></div>
+        <?php if ($c['section_code']): ?>
+        <div class="classroom-card-code"><?= e($c['section_code']) ?></div>
         <?php endif; ?>
         <div class="classroom-card-name"><?= e($c['name']) ?></div>
         <div style="font-size:12px;color:rgba(255,255,255,.7);margin-top:4px">Code: <?= e($c['code']) ?></div>
       </div>
       <div class="classroom-card-body">
-        <?php if ($c['schedule']): ?>
-        <div class="classroom-meta"><i class="bi bi-clock"></i><?= e($c['schedule']) ?></div>
-        <?php endif; ?>
-        <?php if ($c['room']): ?>
-        <div class="classroom-meta"><i class="bi bi-geo-alt"></i><?= e($c['room']) ?></div>
+        <?php if ($c['current_semester']): ?>
+        <div class="classroom-meta"><i class="bi bi-calendar3"></i><?= e($c['current_semester']) ?></div>
         <?php endif; ?>
         <?php if ($c['description']): ?>
         <div style="font-size:12px;color:var(--clr-muted)"><?= e(truncate($c['description'],80)) ?></div>
         <?php endif; ?>
       </div>
       <div class="classroom-footer">
-        <div class="classroom-stat"><i class="bi bi-people"></i><?= $c['member_count'] ?> members · <?= $c['assignment_count'] ?> assignments</div>
+        <div class="classroom-stat"><i class="bi bi-people"></i><?= $c['member_count'] ?> members · <?= $c['course_count'] ?> courses</div>
         <span class="classroom-role-badge <?= $c['my_role']==='Admin'?'role-admin':'role-member' ?>"><?= $c['my_role'] ?></span>
       </div>
     </a>
@@ -133,7 +131,7 @@ function openJoinModal() {
     <p style="font-size:13px;color:var(--clr-muted);margin-bottom:16px">Enter the 7-character classroom code provided by your admin.</p>
     <div class="form-group">
       <label class="form-label">Classroom Code</label>
-      <input type="text" id="joinCode" class="form-control" placeholder="e.g. COMP016A" style="text-transform:uppercase;letter-spacing:.12em;font-size:20px;font-weight:700;text-align:center" maxlength="10">
+      <input type="text" id="joinCode" class="form-control" placeholder="e.g. BSCS31A" style="text-transform:uppercase;letter-spacing:.12em;font-size:20px;font-weight:700;text-align:center" maxlength="10">
     </div>
   `, `
     <button class="btn btn-ghost" onclick="hideModal()">Cancel</button>
@@ -156,21 +154,25 @@ function openCreateModal() {
 
   showModal('Create Classroom', `
     <div class="form-group">
-      <label class="form-label">Classroom Name *</label>
-      <input type="text" id="cName" class="form-control" placeholder="e.g. Web Development" required>
+      <label class="form-label">Classroom / Section Name *</label>
+      <input type="text" id="cName" class="form-control" placeholder="e.g. 1 - BSCS 3-1" required>
     </div>
     <div class="form-group">
-      <label class="form-label">Subject Code</label>
-      <input type="text" id="cCode" class="form-control" placeholder="e.g. COMP 016">
+      <label class="form-label">Section Code</label>
+      <input type="text" id="cSection" class="form-control" placeholder="e.g. BSCS 3-1">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Program</label>
+      <input type="text" id="cProgram" class="form-control" placeholder="BSCS">
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div class="form-group">
-        <label class="form-label">Schedule</label>
-        <input type="text" id="cSched" class="form-control" placeholder="M/TH 1:00-4:00PM">
+        <label class="form-label">Year Level</label>
+        <input type="number" id="cLevel" class="form-control" min="1" max="5" placeholder="3">
       </div>
       <div class="form-group">
-        <label class="form-label">Room</label>
-        <input type="text" id="cRoom" class="form-control" placeholder="S501">
+        <label class="form-label">Block</label>
+        <input type="text" id="cBlock" class="form-control" placeholder="1">
       </div>
     </div>
     <div class="form-group">
@@ -193,9 +195,10 @@ function openCreateModal() {
     const payload = {
       action:'create',
       name:        document.getElementById('cName').value.trim(),
-      subject_code:document.getElementById('cCode').value.trim(),
-      schedule:    document.getElementById('cSched').value.trim(),
-      room:        document.getElementById('cRoom').value.trim(),
+      section_code:document.getElementById('cSection').value.trim(),
+      program_code:document.getElementById('cProgram').value.trim(),
+      year_level:  document.getElementById('cLevel').value.trim(),
+      block:       document.getElementById('cBlock').value.trim(),
       description: document.getElementById('cDesc').value.trim(),
       color:       document.getElementById('selColor').value,
     };

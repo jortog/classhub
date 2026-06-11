@@ -52,7 +52,7 @@ ob_start();
           $color = $diff < 0 ? 'var(--clr-danger)' : ($diff <= 2 ? 'var(--clr-warning)' : 'var(--clr-success)');
           $label = $diff < 0 ? 'Overdue' : ($diff === 0 ? 'Due today' : $diff.'d left');
         ?>
-        <a href="<?= APP_URL ?>/classroom.php?id=<?= $a['classroom_id'] ?>&tab=assignments&view=<?= $a['assignment_id'] ?>" class="assignment-item">
+        <a href="<?= APP_URL ?>/classroom.php?id=<?= $a['classroom_id'] ?>&tab=assignments<?= !empty($a['semester_id']) ? '&sem='.(int)$a['semester_id'] : '' ?>&view=<?= $a['assignment_id'] ?>" class="assignment-item">
           <div class="assignment-item-icon" style="background:<?= e($a['color']) ?>1a;color:<?= e($a['color']) ?>">
             <i class="bi bi-journal-text"></i>
           </div>
@@ -60,6 +60,7 @@ ob_start();
             <div class="assignment-item-title"><?= e($a['title']) ?></div>
             <div class="assignment-item-meta">
               <span class="subj-chip" style="background:<?= e($a['color']) ?>"><?= e($a['classroom_name']) ?></span>
+              <?php if (!empty($a['subject_code'])): ?><span style="font-size:12px;color:var(--clr-muted)"><?= e($a['subject_code']) ?></span><?php endif; ?>
               &nbsp; Due <?= formatDate($a['deadline']) ?>
             </div>
           </div>
@@ -98,9 +99,12 @@ ob_start();
           <?php foreach ($group['items'] as $item): ?>
           <tr>
             <td>
-              <a href="<?= APP_URL ?>/classroom.php?id=<?= $cid ?>&tab=assignments&view=<?= $item['assignment_id'] ?>" style="color:var(--clr-primary);font-weight:600;text-decoration:none;font-size:13px">
+              <a href="<?= APP_URL ?>/classroom.php?id=<?= $cid ?>&tab=assignments<?= !empty($item['semester_id']) ? '&sem='.(int)$item['semester_id'] : '' ?>&view=<?= $item['assignment_id'] ?>" style="color:var(--clr-primary);font-weight:600;text-decoration:none;font-size:13px">
                 <?= e($item['title']) ?>
               </a>
+              <?php if (!empty($item['subject_code'])): ?>
+              <div style="font-size:11px;color:var(--clr-muted);margin-top:2px"><?= e($item['subject_code']) ?></div>
+              <?php endif; ?>
             </td>
             <td style="font-size:12px;color:<?= isPastDeadline($item['deadline']) ? 'var(--clr-danger)' : 'var(--clr-muted)' ?>">
               <?= formatDate($item['deadline']) ?>

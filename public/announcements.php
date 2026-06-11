@@ -46,10 +46,11 @@ ob_start();
           </div>
           <div style="flex:1;min-width:0">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-              <a href="<?= APP_URL ?>/classroom.php?id=<?= $ann['classroom_id'] ?>&tab=announcements"
+              <a href="<?= APP_URL ?>/classroom.php?id=<?= $ann['classroom_id'] ?>&tab=announcements<?= !empty($ann['semester_id']) ? '&sem='.(int)$ann['semester_id'] : '' ?>"
                  class="subj-chip" style="background:<?= e($ann['color']) ?>;text-decoration:none">
                 <?= e($ann['classroom_name']) ?>
               </a>
+              <?php if (!empty($ann['subject_code'])): ?><span class="badge badge-default"><?= e($ann['subject_code']) ?></span><?php endif; ?>
               <?php if ($ann['is_pinned']): ?>
               <i class="bi bi-pin-angle-fill" style="color:var(--clr-primary);font-size:12px" title="Pinned"></i>
               <?php endif; ?>
@@ -57,7 +58,7 @@ ob_start();
             <div class="announcement-title"><?= e($ann['title']) ?></div>
             <div class="announcement-meta"><?= timeAgo($ann['created_at']) ?></div>
             <div class="announcement-content"><?= nl2br(e(truncate($ann['content'], 200))) ?></div>
-            <a href="<?= APP_URL ?>/classroom.php?id=<?= $ann['classroom_id'] ?>&tab=announcements"
+            <a href="<?= APP_URL ?>/classroom.php?id=<?= $ann['classroom_id'] ?>&tab=announcements<?= !empty($ann['semester_id']) ? '&sem='.(int)$ann['semester_id'] : '' ?>"
                style="display:inline-block;margin-top:8px;font-size:12px;font-weight:600;color:var(--clr-primary);text-decoration:none">
               View in Classroom →
             </a>

@@ -48,6 +48,9 @@ ob_start();
                class="subj-chip" style="background:<?= e($g['classroom_color']) ?>;text-decoration:none;margin-top:3px;display:inline-block">
               <?= e($g['classroom_name']) ?>
             </a>
+            <?php if (!empty($g['term_name'])): ?>
+            <div style="font-size:11px;color:var(--clr-muted);margin-top:4px"><?= e($g['term_name']) ?></div>
+            <?php endif; ?>
           </div>
         </div>
         <?php if ($g['description']): ?>

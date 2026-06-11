@@ -22,6 +22,60 @@ if (!$classroom || !$classroom['my_role']) {
 $isAdmin = $classroom['my_role'] === 'Admin';
 $tab     = $_GET['tab'] ?? 'stream';
 
+$semesters = ClassroomModel::getSemesters($classroomId);
+$selectedSemesterId = (int)($_GET['sem'] ?? 0);
+$selectedSemester = null;
+if ($selectedSemesterId > 0) {
+    $selectedSemester = ClassroomModel::getSemester($classroomId, $selectedSemesterId);
+}
+if (!$selectedSemester) {
+    $selectedSemester = ClassroomModel::getCurrentSemester($classroomId) ?: ($semesters[0] ?? null);
+    $selectedSemesterId = $selectedSemester ? (int)$selectedSemester['semester_id'] : 0;
+}
+$courses = $selectedSemesterId ? ClassroomModel::getCoursesForSemester($selectedSemesterId) : [];
+$semesterQuery = $selectedSemesterId ? '&sem=' . $selectedSemesterId : '';
+
+$scheduleDays = [
+    'SU' => 'Sunday',
+    'M'  => 'Monday',
+    'T'  => 'Tuesday',
+    'W'  => 'Wednesday',
+    'TH' => 'Thursday',
+    'F'  => 'Friday',
+    'S'  => 'Saturday',
+];
+$scheduleByDay = array_fill_keys(array_values($scheduleDays), []);
+foreach ($courses as $course) {
+    $rawSchedule = trim((string)($course['schedule'] ?? ''));
+    if ($rawSchedule === '') continue;
+
+    $scheduleText = preg_replace('/^.* - /', '', $rawSchedule);
+    if (!preg_match('/^([A-Z\/]+)\s+(.+)$/', $scheduleText, $matches)) continue;
+
+    $dayTokens = array_values(array_filter(explode('/', $matches[1])));
+    $timeParts = array_values(array_filter(array_map('trim', explode('/', $matches[2]))));
+    foreach ($dayTokens as $index => $dayToken) {
+        $dayToken = strtoupper(trim($dayToken));
+        if (!isset($scheduleDays[$dayToken])) continue;
+
+        $dayName = $scheduleDays[$dayToken];
+        $scheduleByDay[$dayName][] = [
+            'time' => $timeParts[$index] ?? ($timeParts[0] ?? ''),
+            'subject_code' => $course['subject_code'],
+            'description' => $course['description'],
+            'faculty' => $course['faculty'] ?: 'TBA',
+        ];
+    }
+}
+foreach ($scheduleByDay as &$dayItems) {
+    usort($dayItems, function (array $a, array $b): int {
+        $aStart = preg_match('/^\s*([0-9]{1,2}:[0-9]{2}[AP]M)/i', $a['time'], $aMatch) ? strtotime($aMatch[1]) : 0;
+        $bStart = preg_match('/^\s*([0-9]{1,2}:[0-9]{2}[AP]M)/i', $b['time'], $bMatch) ? strtotime($bMatch[1]) : 0;
+        return $aStart <=> $bStart;
+    });
+}
+unset($dayItems);
+
 $getAssignmentInClassroom = function (int $assignmentId) use ($classroomId): array {
     $assignment = AssignmentModel::getById($assignmentId);
     if (!$assignment || (int)$assignment['classroom_id'] !== $classroomId) {
@@ -56,8 +110,18 @@ if (isset($_GET['_ajax'])) {
         requireCsrf();
         $title = strip_tags(trim($body['title'] ?? ''));
         if (!$title) jsonResponse(['success'=>false,'message'=>'Title required.']);
+        $assignmentSemesterId = (int)($body['semester_id'] ?? $selectedSemesterId);
+        if ($assignmentSemesterId <= 0 || !ClassroomModel::getSemester($classroomId, $assignmentSemesterId)) {
+            $assignmentSemesterId = $selectedSemesterId ?: null;
+        }
+        $courseId = (int)($body['course_id'] ?? 0);
+        if ($courseId > 0 && !ClassroomModel::courseBelongsToClassroom($courseId, $classroomId, (int)$assignmentSemesterId)) {
+            jsonResponse(['success'=>false,'message'=>'Selected subject does not belong to this classroom semester.'], 422);
+        }
         $id = AssignmentModel::create([
             'classroom_id' => $classroomId,
+            'semester_id'  => $assignmentSemesterId,
+            'course_id'    => $courseId ?: null,
             'title'        => $title,
             'description'  => strip_tags($body['description'] ?? ''),
             'deadline'     => $body['deadline'] ?? date('Y-m-d H:i:s', strtotime('+7 days')),
@@ -69,7 +133,7 @@ if (isset($_GET['_ajax'])) {
         $memberIds = array_column(array_filter(ClassroomModel::getMembers($classroomId),fn($m)=>$m['role']==='Member'),'user_id');
         UserModel::pushNotification($memberIds,'assignment','New Assignment: '.$title,
             'A new assignment has been posted in '.$classroom['name'],
-            APP_URL.'/classroom.php?id='.$classroomId.'&tab=assignments'
+            APP_URL.'/classroom.php?id='.$classroomId.'&tab=assignments'.$semesterQuery
         );
         jsonResponse(['success'=>true,'id'=>$id,'message'=>'Assignment created!']);
     }
@@ -102,8 +166,13 @@ if (isset($_GET['_ajax'])) {
         requireCsrf();
         $title = strip_tags(trim($body['title'] ?? ''));
         if (!$title) jsonResponse(['success'=>false,'message'=>'Title required.']);
+        $announcementSemesterId = (int)($body['semester_id'] ?? $selectedSemesterId);
+        if ($announcementSemesterId <= 0 || !ClassroomModel::getSemester($classroomId, $announcementSemesterId)) {
+            $announcementSemesterId = $selectedSemesterId ?: null;
+        }
         $id = AnnouncementModel::create([
             'classroom_id' => $classroomId,
+            'semester_id'  => $announcementSemesterId,
             'title'        => $title,
             'content'      => strip_tags($body['content'] ?? ''),
             'is_pinned'    => !empty($body['is_pinned']) ? 1 : 0,
@@ -112,7 +181,7 @@ if (isset($_GET['_ajax'])) {
         $memberIds = array_column(array_filter(ClassroomModel::getMembers($classroomId),fn($m)=>$m['role']==='Member'),'user_id');
         UserModel::pushNotification($memberIds,'announcement','New Announcement: '.$title,
             $classroom['name'].' posted a new announcement.',
-            APP_URL.'/classroom.php?id='.$classroomId.'&tab=announcements'
+            APP_URL.'/classroom.php?id='.$classroomId.'&tab=announcements'.$semesterQuery
         );
         jsonResponse(['success'=>true,'id'=>$id,'message'=>'Announcement posted!']);
     }
@@ -138,7 +207,11 @@ if (isset($_GET['_ajax'])) {
     // Groups
     if ($action === 'create_group' && $isAdmin) {
         requireCsrf();
-        $id = GroupModel::create(['classroom_id'=>$classroomId,'group_name'=>strip_tags($body['group_name']??''),'description'=>strip_tags($body['description']??''),'created_by'=>$userId]);
+        $groupSemesterId = (int)($body['semester_id'] ?? $selectedSemesterId);
+        if ($groupSemesterId <= 0 || !ClassroomModel::getSemester($classroomId, $groupSemesterId)) {
+            $groupSemesterId = $selectedSemesterId ?: null;
+        }
+        $id = GroupModel::create(['classroom_id'=>$classroomId,'semester_id'=>$groupSemesterId,'group_name'=>strip_tags($body['group_name']??''),'description'=>strip_tags($body['description']??''),'created_by'=>$userId]);
         jsonResponse(['success'=>true,'id'=>$id,'message'=>'Group created!']);
     }
 
@@ -200,11 +273,12 @@ if (isset($_GET['_ajax'])) {
     if ($action === 'update_classroom' && $isAdmin) {
         requireCsrf();
         ClassroomModel::update($classroomId,[
-            'name'        => strip_tags($body['name']??''),
-            'description' => strip_tags($body['description']??''),
-            'subject_code'=> strtoupper(strip_tags($body['subject_code']??'')),
-            'schedule'    => strip_tags($body['schedule']??''),
-            'room'        => strip_tags($body['room']??''),
+            'name'         => strip_tags($body['name']??''),
+            'description'  => strip_tags($body['description']??''),
+            'section_code' => strtoupper(strip_tags($body['section_code']??'')),
+            'program_code' => strtoupper(strip_tags($body['program_code']??'')),
+            'year_level'   => (int)($body['year_level'] ?? 0) ?: null,
+            'block'        => strtoupper(strip_tags($body['block']??'')),
         ]);
         jsonResponse(['success'=>true,'message'=>'Classroom updated!']);
     }
@@ -234,7 +308,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['action']) && $_POST['ac
             $user = UserModel::findById($userId);
             UserModel::pushNotification($adminIds,'submission',($user['first_name'].' '.$user['last_name']).' submitted an assignment',
                 $assignment['title'].' — '.$classroom['name'],
-                APP_URL.'/classroom.php?id='.$classroomId.'&tab=assignments&view='.$assignmentId
+                APP_URL.'/classroom.php?id='.$classroomId.'&tab=assignments'.$semesterQuery.'&view='.$assignmentId
             );
             jsonResponse(['success'=>true,'message'=>'Submitted successfully!']);
         }
@@ -244,10 +318,10 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['action']) && $_POST['ac
 
 // Load data for current tab
 $assignments   = $isAdmin
-    ? AssignmentModel::getAllForClassroom($classroomId)
-    : AssignmentModel::getForClassroom($classroomId);
-$announcements = AnnouncementModel::getForClassroom($classroomId);
-$groups        = GroupModel::getByClassroom($classroomId);
+    ? AssignmentModel::getAllForClassroom($classroomId, $selectedSemesterId)
+    : AssignmentModel::getForClassroom($classroomId, $selectedSemesterId);
+$announcements = AnnouncementModel::getForClassroom($classroomId, $selectedSemesterId);
+$groups        = GroupModel::getByClassroom($classroomId, $selectedSemesterId);
 $members       = ClassroomModel::getMembers($classroomId);
 
 // Selected assignment detail
@@ -257,7 +331,7 @@ if ($viewAssignment && (
     (int)$viewAssignment['classroom_id'] !== $classroomId
     || (!$isAdmin && $viewAssignment['status'] === 'Draft')
 )) {
-    redirect(APP_URL . '/classroom.php?id=' . $classroomId . '&tab=assignments');
+    redirect(APP_URL . '/classroom.php?id=' . $classroomId . '&tab=assignments' . $semesterQuery);
 }
 $viewSubmissions  = ($viewAssignment && $isAdmin) ? AssignmentModel::getSubmissions($viewAssignmentId) : [];
 $mySubmission     = $viewAssignment ? AssignmentModel::getSubmission($viewAssignmentId, $userId) : null;
@@ -269,13 +343,10 @@ ob_start();
 
 <!-- Classroom Banner -->
 <div class="classroom-banner fade-in" style="background:<?= e($classroom['color']) ?>">
-  <div class="classroom-banner-code"><?= e($classroom['subject_code'] ?? 'CLASSROOM') ?></div>
+  <div class="classroom-banner-code"><?= e($classroom['section_code'] ?? 'CLASSROOM') ?></div>
   <div class="classroom-banner-name"><?= e($classroom['name']) ?></div>
   <div class="classroom-banner-meta">
-    <?php if ($classroom['schedule']): ?><span><i class="bi bi-clock"></i> <?= e($classroom['schedule']) ?></span><?php endif; ?>
-    <?php if ($classroom['room']): ?><span><i class="bi bi-geo-alt"></i> <?= e($classroom['room']) ?></span><?php endif; ?>
-    <span><i class="bi bi-people"></i> <?= $classroom['member_count'] ?> members</span>
-    <span class="classroom-role-badge <?= $isAdmin?'role-admin':'role-member' ?>" style="background:rgba(255,255,255,.2);color:#fff"><?= $classroom['my_role'] ?></span>
+    <?php if ($selectedSemester): ?><span><i class="bi bi-calendar3"></i> <?= e($selectedSemester['term_name']) ?></span><?php endif; ?>
   </div>
   <?php if ($isAdmin): ?>
   <div style="margin-top:12px;display:flex;gap:8px">
@@ -285,9 +356,26 @@ ob_start();
   <?php endif; ?>
 </div>
 
+<?php if (!empty($semesters)): ?>
+<div class="card" style="margin:14px 0;padding:12px 14px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div style="font-size:12px;font-weight:700;color:var(--clr-dark)">Semester</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <?php foreach ($semesters as $sem): ?>
+      <?php $isSelectedSem = (int)$sem['semester_id'] === $selectedSemesterId; ?>
+      <a href="<?= APP_URL ?>/classroom.php?id=<?= $classroomId ?>&tab=<?= e($tab) ?>&sem=<?= $sem['semester_id'] ?>"
+         class="btn btn-sm <?= $isSelectedSem ? 'btn-primary' : 'btn-outline' ?>">
+        <?= e($sem['term_name']) ?>
+      </a>
+      <?php endforeach; ?>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
 <!-- Tabs -->
 <div class="tab-bar">
-  <?php foreach (['stream'=>'Stream','assignments'=>'Assignments','announcements'=>'Announcements','groups'=>'Groups','members'=>'Members'] as $t=>$l): ?>
+  <?php foreach (['stream'=>'Stream','courses'=>'Courses','schedule'=>'Schedule','assignments'=>'Assignments','announcements'=>'Announcements','groups'=>'Groups','members'=>'Members'] as $t=>$l): ?>
   <button class="tab-btn <?= $tab===$t?'active':'' ?>" onclick="switchTab('<?= $t ?>')"><?= $l ?></button>
   <?php endforeach; ?>
 </div>
@@ -305,8 +393,8 @@ ob_start();
             <?php else: ?><?= e(getInitials($_SESSION['first_name']??'U',$_SESSION['last_name']??'')) ?><?php endif; ?>
           </div>
           <div style="flex:1;display:flex;gap:8px">
-            <button class="btn btn-primary" onclick="document.getElementById('tab-assignments').click();openCreateAssignment()"><i class="bi bi-plus-lg"></i> New Assignment</button>
-            <button class="btn btn-outline" onclick="document.getElementById('tab-announcements').click();openCreateAnnouncement()"><i class="bi bi-megaphone"></i> Announcement</button>
+            <button class="btn btn-primary" onclick="switchTab('assignments');openCreateAssignment()"><i class="bi bi-plus-lg"></i> New Assignment</button>
+            <button class="btn btn-outline" onclick="switchTab('announcements');openCreateAnnouncement()"><i class="bi bi-megaphone"></i> Announcement</button>
           </div>
         </div>
       </div>
@@ -357,10 +445,70 @@ ob_start();
 </div>
 
 <!-- ── ASSIGNMENTS TAB ── -->
+<!-- COURSES TAB -->
+<div id="tab-courses" class="tab-content <?= $tab==='courses'?'':'hidden' ?>">
+  <div class="card fade-in">
+    <div class="section-header">
+      <span class="section-title"><?= e($selectedSemester['term_name'] ?? 'Semester') ?> Courses</span>
+    </div>
+    <?php if (empty($courses)): ?>
+    <div class="empty-state"><i class="bi bi-journals"></i><h5>No courses yet</h5></div>
+    <?php else: ?>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Course Code</th><th>Course Name</th><th>Faculty</th></tr>
+        </thead>
+        <tbody>
+        <?php foreach ($courses as $course): ?>
+          <tr>
+            <td style="font-weight:700;color:var(--clr-dark)"><?= e($course['subject_code']) ?></td>
+            <td><?= e($course['description']) ?></td>
+            <td style="font-size:12px;color:var(--clr-muted)"><?= e($course['faculty'] ?: 'TBA') ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <?php endif; ?>
+  </div>
+</div>
+
+<!-- SCHEDULE TAB -->
+<div id="tab-schedule" class="tab-content <?= $tab==='schedule'?'':'hidden' ?>">
+  <div class="card fade-in">
+    <div class="section-header">
+      <span class="section-title"><?= e($selectedSemester['term_name'] ?? 'Semester') ?> Schedule</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <?php foreach ($scheduleByDay as $dayName => $items): ?>
+      <div style="border:1px solid var(--clr-border);border-radius:var(--radius);padding:14px">
+        <div style="font-size:13px;font-weight:800;color:var(--clr-dark);margin-bottom:10px"><?= e($dayName) ?></div>
+        <?php if (empty($items)): ?>
+        <div style="font-size:12px;color:var(--clr-muted)">No classes</div>
+        <?php else: ?>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <?php foreach ($items as $item): ?>
+          <div style="display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:start">
+            <div style="font-size:12px;font-weight:700;color:var(--clr-primary)"><?= e($item['time']) ?></div>
+            <div>
+              <div style="font-size:13px;font-weight:700;color:var(--clr-dark)"><?= e($item['subject_code']) ?> - <?= e($item['description']) ?></div>
+              <div style="font-size:12px;color:var(--clr-muted);margin-top:2px"><?= e($item['faculty']) ?></div>
+            </div>
+          </div>
+          <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+      </div>
+      <?php endforeach; ?>
+    </div>
+  </div>
+</div>
+
 <div id="tab-assignments" class="tab-content <?= $tab==='assignments'?'':'hidden' ?>">
   <?php if ($viewAssignment): ?>
   <!-- Assignment Detail -->
-  <a href="<?= APP_URL ?>/classroom.php?id=<?= $classroomId ?>&tab=assignments" class="back-link"><i class="bi bi-arrow-left"></i> Back to Assignments</a>
+  <a href="<?= APP_URL ?>/classroom.php?id=<?= $classroomId ?>&tab=assignments<?= $semesterQuery ?>" class="back-link"><i class="bi bi-arrow-left"></i> Back to Assignments</a>
   <div class="card fade-in">
     <div style="display:flex;align-items:flex-start;gap:14px;margin-bottom:20px">
       <div class="assignment-item-icon" style="width:46px;height:46px;font-size:20px"><i class="bi bi-journal-text"></i></div>
@@ -368,6 +516,7 @@ ob_start();
         <h2 style="font-size:19px;font-weight:700;color:var(--clr-dark);margin-bottom:6px"><?= e($viewAssignment['title']) ?></h2>
         <div style="font-size:12px;color:var(--clr-muted)">
           Due <?= formatDateTime($viewAssignment['deadline']) ?> · <?= $viewAssignment['max_points'] ?> points
+          <?php if (!empty($viewAssignment['subject_code'])): ?> · <?= e($viewAssignment['subject_code']) ?><?php endif; ?>
           <?php if (isPastDeadline($viewAssignment['deadline'])): ?><span class="badge badge-late" style="margin-left:6px">Overdue</span><?php endif; ?>
         </div>
       </div>
@@ -463,11 +612,11 @@ ob_start();
     <div class="assignment-list">
       <?php foreach ($assignments as $asgn): ?>
       <?php $sub = AssignmentModel::getSubmission($asgn['assignment_id'],$userId); ?>
-      <a href="<?= APP_URL ?>/classroom.php?id=<?= $classroomId ?>&tab=assignments&view=<?= $asgn['assignment_id'] ?>" class="assignment-item">
+      <a href="<?= APP_URL ?>/classroom.php?id=<?= $classroomId ?>&tab=assignments<?= $semesterQuery ?>&view=<?= $asgn['assignment_id'] ?>" class="assignment-item">
         <div class="assignment-item-icon"><i class="bi bi-journal-text"></i></div>
         <div style="flex:1;min-width:0">
           <div class="assignment-item-title"><?= e($asgn['title']) ?></div>
-          <div class="assignment-item-meta">Due <?= formatDate($asgn['deadline']) ?> · <?= $asgn['max_points'] ?> pts</div>
+          <div class="assignment-item-meta">Due <?= formatDate($asgn['deadline']) ?> · <?= $asgn['max_points'] ?> pts<?php if (!empty($asgn['subject_code'])): ?> · <?= e($asgn['subject_code']) ?><?php endif; ?></div>
         </div>
         <?php if (!$isAdmin && $sub): ?>
         <span class="badge badge-<?= strtolower($sub['status']) ?>"><?= $sub['status'] ?></span>
@@ -491,7 +640,7 @@ ob_start();
 <div id="tab-announcements" class="tab-content <?= $tab==='announcements'?'':'hidden' ?>">
   <div class="card fade-in">
     <div class="section-header">
-      <span class="section-title">Announcements</span>
+      <span class="section-title">Announcements<?= $selectedSemester ? ' - '.e($selectedSemester['term_name']) : '' ?></span>
       <?php if ($isAdmin): ?><button class="btn btn-primary" id="createAnnBtn"><i class="bi bi-plus-lg"></i> New Announcement</button><?php endif; ?>
     </div>
     <?php if (empty($announcements)): ?>
@@ -502,6 +651,7 @@ ob_start();
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <?php if ($ann['is_pinned']): ?><i class="bi bi-pin-angle-fill" style="color:var(--clr-primary)"></i><?php endif; ?>
         <span class="announcement-title"><?= e($ann['title']) ?></span>
+        <?php if (!empty($ann['subject_code'])): ?><span class="badge badge-default"><?= e($ann['subject_code']) ?></span><?php endif; ?>
         <?php if ($isAdmin): ?>
         <div style="margin-left:auto;display:flex;gap:4px">
           <button class="btn btn-sm btn-ghost btn-icon" onclick='editAnnouncement(<?= json_encode(["id"=>$ann['announcement_id'],"title"=>$ann['title'],"content"=>$ann['content'],"is_pinned"=>$ann['is_pinned']]) ?>)'><i class="bi bi-pencil"></i></button>
@@ -521,7 +671,7 @@ ob_start();
 <div id="tab-groups" class="tab-content <?= $tab==='groups'?'':'hidden' ?>">
   <div class="card fade-in">
     <div class="section-header">
-      <span class="section-title">Groups</span>
+      <span class="section-title">Groups<?= $selectedSemester ? ' - '.e($selectedSemester['term_name']) : '' ?></span>
       <?php if ($isAdmin): ?><button class="btn btn-primary" id="createGroupBtn"><i class="bi bi-plus-lg"></i> New Group</button><?php endif; ?>
     </div>
     <?php if (empty($groups)): ?>
@@ -588,7 +738,7 @@ ob_start();
 
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><?php if($isAdmin): ?><th>Actions</th><?php endif; ?></tr></thead>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><?php if($isAdmin): ?><th>Actions</th><?php endif; ?></tr></thead>
         <tbody>
         <?php foreach ($members as $m): ?>
         <tr>
@@ -603,7 +753,6 @@ ob_start();
           </td>
           <td style="font-size:12px;color:var(--clr-muted)"><?= e($m['email']) ?></td>
           <td><span class="badge badge-<?= strtolower($m['role']) ?>"><?= $m['role'] ?></span></td>
-          <td style="font-size:12px;color:var(--clr-muted)"><?= formatDate($m['joined_at']) ?></td>
           <?php if ($isAdmin): ?>
           <td>
             <?php if ($m['user_id'] !== $userId): ?>
@@ -630,6 +779,8 @@ ob_start();
 const CID = <?= $classroomId ?>;
 const IS_ADMIN = <?= $isAdmin ? 'true' : 'false' ?>;
 const ALL_MEMBERS = <?= json_encode($members) ?>;
+const SELECTED_SEMESTER_ID = <?= $selectedSemesterId ?: 'null' ?>;
+const COURSES = <?= json_encode($courses) ?>;
 
 // Tab switching
 function switchTab(t) {
@@ -637,7 +788,8 @@ function switchTab(t) {
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   document.getElementById('tab-'+t)?.classList.remove('hidden');
   document.querySelectorAll('.tab-btn').forEach(btn => { if(btn.textContent.toLowerCase().includes(t)||btn.onclick?.toString().includes(t)) btn.classList.add('active'); });
-  history.replaceState(null,'',`?id=${CID}&tab=${t}`);
+  const sem = SELECTED_SEMESTER_ID ? `&sem=${SELECTED_SEMESTER_ID}` : '';
+  history.replaceState(null,'',`?id=${CID}&tab=${t}${sem}`);
 }
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', function() {
@@ -662,8 +814,10 @@ document.getElementById('submitForm')?.addEventListener('submit', async function
 <?php if ($isAdmin): ?>
 document.getElementById('createAssignmentBtn')?.addEventListener('click', openCreateAssignment);
 function openCreateAssignment() {
+  const courseOptions = COURSES.map(c=>`<option value="${Number(c.course_id)}">${escapeHtml(c.subject_code)} - ${escapeHtml(c.description)}</option>`).join('');
   showModal('New Assignment', `
     <div class="form-group"><label class="form-label">Title *</label><input type="text" id="aTitle" class="form-control" placeholder="Assignment title"></div>
+    <div class="form-group"><label class="form-label">Subject</label><select id="aCourse" class="form-control"><option value="">Semester-wide</option>${courseOptions}</select></div>
     <div class="form-group"><label class="form-label">Description</label><textarea id="aDesc" class="form-control" rows="3" placeholder="Instructions…"></textarea></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div class="form-group"><label class="form-label">Deadline *</label><input type="datetime-local" id="aDead" class="form-control"></div>
@@ -675,7 +829,7 @@ function openCreateAssignment() {
   `, `<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doCreateA">Create</button>`);
   document.getElementById('aDead').value = new Date(Date.now()+7*86400000).toISOString().slice(0,16);
   document.getElementById('doCreateA').onclick = async () => {
-    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_assignment',title:document.getElementById('aTitle').value,description:document.getElementById('aDesc').value,deadline:document.getElementById('aDead').value,max_points:document.getElementById('aPoints').value,status:document.getElementById('aStatus').value});
+    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_assignment',semester_id:SELECTED_SEMESTER_ID,course_id:document.getElementById('aCourse').value,title:document.getElementById('aTitle').value,description:document.getElementById('aDesc').value,deadline:document.getElementById('aDead').value,max_points:document.getElementById('aPoints').value,status:document.getElementById('aStatus').value});
     if(res.success){toast(res.message,'success');hideModal();setTimeout(()=>location.reload(),800);}else toast(res.message,'error');
   };
 }
@@ -707,7 +861,7 @@ function openCreateAnnouncement() {
     <div class="form-group" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="anPin"><label for="anPin" style="font-size:13px;font-weight:500">Pin this announcement</label></div>
   `,`<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doCreateAnn">Post</button>`);
   document.getElementById('doCreateAnn').onclick = async()=>{
-    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_announcement',title:document.getElementById('anTitle').value,content:document.getElementById('anContent').value,is_pinned:document.getElementById('anPin').checked?1:0});
+    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_announcement',semester_id:SELECTED_SEMESTER_ID,title:document.getElementById('anTitle').value,content:document.getElementById('anContent').value,is_pinned:document.getElementById('anPin').checked?1:0});
     if(res.success){toast(res.message,'success');hideModal();setTimeout(()=>location.reload(),800);}else toast(res.message,'error');
   };
 }
@@ -735,7 +889,7 @@ document.getElementById('createGroupBtn')?.addEventListener('click', ()=>{
     <div class="form-group"><label class="form-label">Description</label><textarea id="gDesc" class="form-control" rows="2" placeholder="Optional description…"></textarea></div>
   `,`<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doCreateG">Create</button>`);
   document.getElementById('doCreateG').onclick = async()=>{
-    const res=await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_group',group_name:document.getElementById('gName').value,description:document.getElementById('gDesc').value});
+    const res=await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_group',semester_id:SELECTED_SEMESTER_ID,group_name:document.getElementById('gName').value,description:document.getElementById('gDesc').value});
     if(res.success){toast(res.message,'success');hideModal();setTimeout(()=>location.reload(),800);}else toast(res.message,'error');
   };
 });
@@ -797,15 +951,16 @@ document.getElementById('showCodeBtn')?.addEventListener('click',()=>{
 function editClassroom() {
   showModal('Edit Classroom',`
     <div class="form-group"><label class="form-label">Name *</label><input type="text" id="ecName" class="form-control" value="<?= e(addslashes($classroom['name'])) ?>"></div>
-    <div class="form-group"><label class="form-label">Subject Code</label><input type="text" id="ecCode" class="form-control" value="<?= e(addslashes($classroom['subject_code']??'')) ?>"></div>
+    <div class="form-group"><label class="form-label">Section Code</label><input type="text" id="ecSection" class="form-control" value="<?= e(addslashes($classroom['section_code']??'')) ?>"></div>
+    <div class="form-group"><label class="form-label">Program</label><input type="text" id="ecProgram" class="form-control" value="<?= e(addslashes($classroom['program_code']??'')) ?>"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-      <div class="form-group"><label class="form-label">Schedule</label><input type="text" id="ecSched" class="form-control" value="<?= e(addslashes($classroom['schedule']??'')) ?>"></div>
-      <div class="form-group"><label class="form-label">Room</label><input type="text" id="ecRoom" class="form-control" value="<?= e(addslashes($classroom['room']??'')) ?>"></div>
+      <div class="form-group"><label class="form-label">Year Level</label><input type="number" id="ecLevel" class="form-control" min="1" max="5" value="<?= e(addslashes((string)($classroom['year_level']??''))) ?>"></div>
+      <div class="form-group"><label class="form-label">Block</label><input type="text" id="ecBlock" class="form-control" value="<?= e(addslashes($classroom['block']??'')) ?>"></div>
     </div>
     <div class="form-group"><label class="form-label">Description</label><textarea id="ecDesc" class="form-control" rows="2"><?= e($classroom['description']??'') ?></textarea></div>
   `,`<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doEditC">Save</button>`);
   document.getElementById('doEditC').onclick=async()=>{
-    const res=await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'update_classroom',name:document.getElementById('ecName').value,subject_code:document.getElementById('ecCode').value,schedule:document.getElementById('ecSched').value,room:document.getElementById('ecRoom').value,description:document.getElementById('ecDesc').value});
+    const res=await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'update_classroom',name:document.getElementById('ecName').value,section_code:document.getElementById('ecSection').value,program_code:document.getElementById('ecProgram').value,year_level:document.getElementById('ecLevel').value,block:document.getElementById('ecBlock').value,description:document.getElementById('ecDesc').value});
     if(res.success){toast(res.message,'success');hideModal();setTimeout(()=>location.reload(),800);}else toast(res.message,'error');
   };
 }
