@@ -82,12 +82,8 @@ ob_start();
             <div class="classroom-card-name"><?= e($c['name']) ?></div>
           </div>
           <div class="classroom-card-body">
-            <?php if ($c['current_semester']): ?>
-            <div class="classroom-meta"><i class="bi bi-calendar3"></i><?= e($c['current_semester']) ?></div>
-            <?php endif; ?>
           </div>
           <div class="classroom-footer">
-            <div class="classroom-stat"><i class="bi bi-people"></i><?= $c['member_count'] ?> members · <?= $c['course_count'] ?> courses</div>
             <span class="classroom-role-badge <?= $c['my_role']==='Admin' ? 'role-admin' : 'role-member' ?>"><?= $c['my_role'] ?></span>
           </div>
         </a>
@@ -109,7 +105,6 @@ ob_start();
       <div class="announcement-item">
         <div style="display:flex;align-items:center;gap:8px">
           <span class="subj-chip" style="background:<?= e($ann['color']) ?>"><?= e($ann['classroom_name']) ?></span>
-          <?php if ($ann['is_pinned']): ?><i class="bi bi-pin-angle-fill" style="color:var(--clr-primary);font-size:12px"></i><?php endif; ?>
         </div>
         <div class="announcement-title" style="margin-top:5px"><?= e($ann['title']) ?></div>
         <div class="announcement-meta"><?= timeAgo($ann['created_at']) ?></div>

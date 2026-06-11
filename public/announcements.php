@@ -50,10 +50,6 @@ ob_start();
                  class="subj-chip" style="background:<?= e($ann['color']) ?>;text-decoration:none">
                 <?= e($ann['classroom_name']) ?>
               </a>
-              <?php if (!empty($ann['subject_code'])): ?><span class="badge badge-default"><?= e($ann['subject_code']) ?></span><?php endif; ?>
-              <?php if ($ann['is_pinned']): ?>
-              <i class="bi bi-pin-angle-fill" style="color:var(--clr-primary);font-size:12px" title="Pinned"></i>
-              <?php endif; ?>
             </div>
             <div class="announcement-title"><?= e($ann['title']) ?></div>
             <div class="announcement-meta"><?= timeAgo($ann['created_at']) ?></div>

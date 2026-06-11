@@ -60,39 +60,6 @@
       <button class="icon-btn" id="sidebarToggle" style="display:none"><i class="bi bi-list" style="font-size:20px"></i></button>
       <div class="topbar-title"><?= e($pageTitle ?? 'Dashboard') ?></div>
 
-      <!-- Search -->
-      <div class="topbar-search" style="position:relative">
-        <i class="bi bi-search"></i>
-        <input type="text" id="globalSearch" placeholder="Search classrooms, assignments…">
-        <div id="searchResults" class="search-results" style="display:none"></div>
-      </div>
-
-      <div class="topbar-actions">
-        <!-- Notifications -->
-        <div style="position:relative">
-          <button class="icon-btn" id="notifBtn" title="Notifications">
-            <i class="bi bi-bell-fill" style="font-size:16px"></i>
-            <?php
-            $unreadCount = UserModel::unreadNotifications($_SESSION['user_id']);
-            ?>
-            <?php if ($unreadCount > 0): ?>
-            <span class="notif-badge" id="notifBadge"><?= $unreadCount ?></span>
-            <?php else: ?>
-            <span class="notif-badge" id="notifBadge" style="display:none"></span>
-            <?php endif; ?>
-          </button>
-          <div class="notif-dropdown" id="notifDropdown">
-            <div class="notif-header">
-              Notifications
-              <button class="btn btn-sm btn-ghost" onclick="ajaxPost('<?= APP_URL ?>/api/notifications.php',{action:'mark_read'});document.querySelectorAll('.notif-item').forEach(n=>n.classList.remove('unread'));document.getElementById('notifBadge').style.display='none'">Mark all read</button>
-            </div>
-            <div class="notif-list" id="notifList">
-              <div class="notif-empty">Loading…</div>
-            </div>
-          </div>
-        </div>
-
-      </div>
     </header>
 
     <!-- Page Content -->

@@ -21,7 +21,7 @@ class AnnouncementModel {
             LEFT JOIN classroom_courses cc ON cc.course_id=a.course_id
             LEFT JOIN classroom_semesters cs ON cs.semester_id=a.semester_id
             WHERE ' . implode(' AND ', $where) . '
-            ORDER BY a.is_pinned DESC, a.created_at DESC
+            ORDER BY a.created_at DESC
         ');
         $stmt->execute($params);
         return $stmt->fetchAll();
@@ -41,8 +41,8 @@ class AnnouncementModel {
 
     public static function create(array $data): int {
         $stmt = db()->prepare('
-            INSERT INTO announcements (classroom_id,semester_id,course_id,title,content,is_pinned,posted_by)
-            VALUES (?,?,?,?,?,?,?)
+            INSERT INTO announcements (classroom_id,semester_id,course_id,title,content,posted_by)
+            VALUES (?,?,?,?,?,?)
         ');
         $stmt->execute([
             $data['classroom_id'],
@@ -50,7 +50,6 @@ class AnnouncementModel {
             $data['course_id'] ?? null,
             $data['title'],
             $data['content'],
-            $data['is_pinned'] ?? 0,
             $data['posted_by'],
         ]);
         return (int)db()->lastInsertId();
@@ -58,7 +57,7 @@ class AnnouncementModel {
 
     public static function update(int $id, array $data): bool {
         $fields = []; $params = [];
-        foreach (['semester_id','course_id','title','content','is_pinned'] as $f) {
+        foreach (['semester_id','course_id','title','content'] as $f) {
             if (array_key_exists($f, $data)) {
                 $fields[] = "$f=?";
                 $params[] = $data[$f] === '' ? null : $data[$f];

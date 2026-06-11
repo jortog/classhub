@@ -171,7 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php foreach ([
       ['bi-key-fill',            '#DBEAFE','#1D4ED8', 'Classroom Codes',      'Join any classroom instantly with a unique code.'],
       ['bi-check2-square',       '#DCFCE7','#166534', 'Assignments',          'Track assignments with deadlines and mark each one done — tracking only, no grades or submissions.'],
-      ['bi-megaphone-fill',      '#FEF3C7','#92400E', 'Announcements',        'Admins can post pinned or regular announcements visible to all classroom members.'],
+      ['bi-megaphone-fill',      '#FEF3C7','#92400E', 'Announcements',        'Admins can post classroom updates visible to all members.'],
       ['bi-people-fill',         '#F3E8FF','#6B21A8', 'Groups',               'Organize members into project groups per classroom and manage them easily.'],
       ['bi-calendar-week-fill',  '#FEE2E2','#991B1B', 'Class Schedule',       'Keep every subject, faculty, and weekly meeting time for the section in one place.'],
       ['bi-shield-fill',         '#E0F2FE','#0C4A6E', 'Role Management',      'Admins can promote or demote members within the classroom.'],
@@ -187,7 +187,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <footer class="footer">
   <p>&copy; 2026 <span>ClassHub</span></p>
-  <p style="margin-top:5px">Gumasing, Lapitan, Maratas, Melegrito, Ramiro</p>
 </footer>
 
 <script>

@@ -194,7 +194,6 @@ CREATE TABLE IF NOT EXISTS `announcements` (
   `course_id`       INT UNSIGNED NULL DEFAULT NULL,
   `title`           VARCHAR(200) NOT NULL,
   `content`         TEXT         NOT NULL,
-  `is_pinned`       TINYINT(1)   NOT NULL DEFAULT 0,
   `posted_by`       INT UNSIGNED NOT NULL,
   `created_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -251,24 +250,6 @@ CREATE TABLE IF NOT EXISTS `group_members` (
   CONSTRAINT `fk_gm_group`
     FOREIGN KEY (`group_id`) REFERENCES `groups` (`group_id`) ON DELETE CASCADE,
   CONSTRAINT `fk_gm_user`
-    FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ============================================================
--- TABLE: notifications
--- ============================================================
-CREATE TABLE IF NOT EXISTS `notifications` (
-  `notification_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id`         INT UNSIGNED NOT NULL,
-  `type`            VARCHAR(30)  NOT NULL DEFAULT 'info',
-  `title`           VARCHAR(200) NOT NULL,
-  `message`         TEXT         NOT NULL,
-  `link`            VARCHAR(255) NULL DEFAULT NULL,
-  `is_read`         TINYINT(1)   NOT NULL DEFAULT 0,
-  `created_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`notification_id`),
-  KEY `idx_user` (`user_id`),
-  CONSTRAINT `fk_notif_user`
     FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -334,10 +315,10 @@ INSERT INTO `assignments` (`classroom_id`, `semester_id`, `course_id`, `title`, 
 (1, 2, 5, 'AI Search Algorithm Report', 'Implement and compare BFS and DFS search algorithms.', DATE_ADD(NOW(), INTERVAL 3 DAY), 'Published', 1);
 
 -- Demo announcements.
-INSERT INTO `announcements` (`classroom_id`, `semester_id`, `course_id`, `title`, `content`, `is_pinned`, `posted_by`) VALUES
-(1, 2, NULL, 'Welcome to BSCS 3-1 - 2nd Semester', 'This section classroom contains all 2nd semester subjects. You only need this one join code for the whole section.', 1, 1),
-(1, 2, 1, 'Web Development Activities', 'Web Development activities and deadlines will be posted here under the same BSCS 3-1 classroom.', 0, 1),
-(1, 2, 5, 'AI Project Groups', 'Project groups for this semester will be managed in the Groups tab.', 0, 1);
+INSERT INTO `announcements` (`classroom_id`, `semester_id`, `course_id`, `title`, `content`, `posted_by`) VALUES
+(1, 2, NULL, 'Welcome to BSCS 3-1 - 2nd Semester', 'This section classroom contains all 2nd semester subjects. You only need this one join code for the whole section.', 1),
+(1, 2, 1, 'Web Development Activities', 'Web Development activities and deadlines will be posted here under the same BSCS 3-1 classroom.', 1),
+(1, 2, 5, 'AI Project Groups', 'Project groups for this semester will be managed in the Groups tab.', 1);
 
 -- Demo completions (members who ticked an assignment off their to-do list).
 INSERT INTO `assignment_completions` (`assignment_id`, `user_id`) VALUES

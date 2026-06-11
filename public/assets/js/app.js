@@ -69,50 +69,6 @@ function confirmDelete(msg, cb) {
   document.getElementById('confirmDeleteBtn').onclick = () => { hideModal(); cb(); };
 }
 
-/* ── NOTIFICATIONS ── */
-async function loadNotifications() {
-  try {
-    const data = await ajaxGet(`${APP_URL}/api/notifications.php`);
-    const list = document.getElementById('notifList');
-    const badge = document.getElementById('notifBadge');
-    if (!list) return;
-    if (badge) badge.textContent = data.unread > 0 ? data.unread : '';
-
-    if (!data.notifications?.length) {
-      list.innerHTML = '<div class="notif-empty"><i class="bi bi-bell-slash" style="font-size:24px;display:block;margin-bottom:8px;opacity:.4"></i>No notifications yet</div>';
-      return;
-    }
-    list.innerHTML = data.notifications.map(n => `
-      <a href="${escapeHtml(n.link || '#')}" class="notif-item ${n.is_read ? '' : 'unread'}">
-        <div class="notif-dot" style="opacity:${n.is_read ? 0 : 1}"></div>
-        <div>
-          <div class="notif-text"><strong>${escapeHtml(n.title)}</strong><br>${escapeHtml(n.message)}</div>
-          <div class="notif-time">${escapeHtml(n.created_at)}</div>
-        </div>
-      </a>`).join('');
-  } catch(e) {}
-}
-
-// Bell toggle
-document.getElementById('notifBtn')?.addEventListener('click', async () => {
-  const dropdown = document.getElementById('notifDropdown');
-  dropdown?.classList.toggle('open');
-  if (dropdown?.classList.contains('open')) {
-    await loadNotifications();
-    ajaxPost(`${APP_URL}/api/notifications.php`, { action: 'mark_read' });
-    const badge = document.getElementById('notifBadge');
-    if (badge) badge.textContent = '';
-  }
-});
-
-document.addEventListener('click', e => {
-  if (!e.target.closest('#notifBtn') && !e.target.closest('#notifDropdown')) {
-    document.getElementById('notifDropdown')?.classList.remove('open');
-  }
-});
-
-setInterval(loadNotifications, 60000);
-
 /* ── CALENDAR WIDGET ── */
 (function initCalendar() {
   const el = document.getElementById('calendarWidget');
@@ -181,40 +137,6 @@ async function loadUpcoming() {
   }
 }
 loadUpcoming();
-
-/* ── GLOBAL SEARCH ── */
-let searchTimeout;
-const searchInput = document.getElementById('globalSearch');
-const searchResults = document.getElementById('searchResults');
-
-searchInput?.addEventListener('input', function() {
-  clearTimeout(searchTimeout);
-  const q = this.value.trim();
-  if (q.length < 2) { searchResults && (searchResults.style.display='none'); return; }
-  searchTimeout = setTimeout(async () => {
-    try {
-      const data = await ajaxGet(`${APP_URL}/api/search.php`, { q });
-      if (!searchResults) return;
-      if (!data.results?.length) { searchResults.style.display='none'; return; }
-      const icons = { classroom:'bi-grid-3x3-gap-fill', course:'bi-journals', assignment:'bi-journal-text', announcement:'bi-megaphone-fill', group:'bi-people-fill' };
-      searchResults.innerHTML = data.results.map(r=>`
-        <a href="${APP_URL}/${escapeHtml(String(r.url || '').replace(/^\/+/, ''))}" class="search-result-item">
-          <div class="search-result-icon"><i class="bi ${icons[r.type]||'bi-search'}"></i></div>
-          <div>
-            <div style="font-size:13px;font-weight:600;color:var(--clr-dark)">${escapeHtml(r.title)}</div>
-            <div style="font-size:11px;color:var(--clr-muted)">${escapeHtml(r.subtitle)}</div>
-          </div>
-        </a>`).join('');
-      searchResults.style.display='block';
-    } catch(e){}
-  }, 320);
-});
-
-document.addEventListener('click', e => {
-  if (!e.target.closest('#globalSearch') && !e.target.closest('#searchResults')) {
-    if(searchResults) searchResults.style.display='none';
-  }
-});
 
 /* ── MOBILE SIDEBAR TOGGLE ── */
 document.getElementById('sidebarToggle')?.addEventListener('click', () => {

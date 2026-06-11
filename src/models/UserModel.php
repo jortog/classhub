@@ -66,24 +66,4 @@ class UserModel {
         $_SESSION['last_regen'] = time();
     }
 
-    public static function unreadNotifications(int $userId): int {
-        $stmt = db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0');
-        $stmt->execute([$userId]);
-        return (int)$stmt->fetchColumn();
-    }
-
-    public static function getNotifications(int $userId, int $limit = 15): array {
-        $stmt = db()->prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT ?');
-        $stmt->execute([$userId, $limit]);
-        return $stmt->fetchAll();
-    }
-
-    public static function markNotificationsRead(int $userId): void {
-        db()->prepare('UPDATE notifications SET is_read=1 WHERE user_id=?')->execute([$userId]);
-    }
-
-    public static function pushNotification(array $userIds, string $type, string $title, string $msg, string $link = ''): void {
-        $stmt = db()->prepare('INSERT INTO notifications (user_id,type,title,message,link) VALUES (?,?,?,?,?)');
-        foreach ($userIds as $uid) $stmt->execute([$uid, $type, $title, $msg, $link]);
-    }
 }

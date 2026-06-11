@@ -26,8 +26,7 @@ class AssignmentModel {
         }
 
         $stmt = db()->prepare('
-            SELECT ' . self::selectFields() . ', u.first_name, u.last_name,
-                   (SELECT COUNT(*) FROM assignment_completions ac WHERE ac.assignment_id=a.assignment_id) AS done_count
+            SELECT ' . self::selectFields() . ', u.first_name, u.last_name
             FROM assignments a
             JOIN users u ON u.user_id=a.created_by
             LEFT JOIN classroom_courses cc ON cc.course_id=a.course_id
@@ -48,8 +47,7 @@ class AssignmentModel {
         }
 
         $stmt = db()->prepare('
-            SELECT ' . self::selectFields() . ',
-                   (SELECT COUNT(*) FROM assignment_completions ac WHERE ac.assignment_id=a.assignment_id) AS done_count
+            SELECT ' . self::selectFields() . '
             FROM assignments a
             LEFT JOIN classroom_courses cc ON cc.course_id=a.course_id
             LEFT JOIN classroom_semesters cs ON cs.semester_id=a.semester_id

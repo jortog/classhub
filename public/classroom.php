@@ -123,12 +123,6 @@ if (isset($_GET['_ajax'])) {
             'status'       => $body['status'] ?? 'Published',
             'created_by'   => $userId,
         ]);
-        // Notify members
-        $memberIds = array_column(array_filter(ClassroomModel::getMembers($classroomId),fn($m)=>$m['role']==='Member'),'user_id');
-        UserModel::pushNotification($memberIds,'assignment','New Assignment: '.$title,
-            'A new assignment has been posted in '.$classroom['name'],
-            APP_URL.'/classroom.php?id='.$classroomId.'&tab=assignments'.$semesterQuery
-        );
         jsonResponse(['success'=>true,'id'=>$id,'message'=>'Assignment created!']);
     }
 
@@ -169,14 +163,8 @@ if (isset($_GET['_ajax'])) {
             'semester_id'  => $announcementSemesterId,
             'title'        => $title,
             'content'      => strip_tags($body['content'] ?? ''),
-            'is_pinned'    => !empty($body['is_pinned']) ? 1 : 0,
             'posted_by'    => $userId,
         ]);
-        $memberIds = array_column(array_filter(ClassroomModel::getMembers($classroomId),fn($m)=>$m['role']==='Member'),'user_id');
-        UserModel::pushNotification($memberIds,'announcement','New Announcement: '.$title,
-            $classroom['name'].' posted a new announcement.',
-            APP_URL.'/classroom.php?id='.$classroomId.'&tab=announcements'.$semesterQuery
-        );
         jsonResponse(['success'=>true,'id'=>$id,'message'=>'Announcement posted!']);
     }
 
@@ -193,7 +181,6 @@ if (isset($_GET['_ajax'])) {
         AnnouncementModel::update((int)$announcement['announcement_id'],[
             'title'     => strip_tags($body['title']??''),
             'content'   => strip_tags($body['content']??''),
-            'is_pinned' => !empty($body['is_pinned'])?1:0,
         ]);
         jsonResponse(['success'=>true,'message'=>'Updated!']);
     }
@@ -372,7 +359,7 @@ if ($viewAssignment && (
 )) {
     redirect(APP_URL . '/classroom.php?id=' . $classroomId . '&tab=assignments' . $semesterQuery);
 }
-$viewCompletionIds = $viewAssignment ? AssignmentModel::getCompletionUserIds($viewAssignmentId) : [];
+$viewCompletionIds = (!$isAdmin && $viewAssignment) ? AssignmentModel::getCompletionUserIds($viewAssignmentId) : [];
 $viewIsDone        = in_array($userId, $viewCompletionIds, true);
 
 $pageTitle  = e($classroom['name']);
@@ -436,7 +423,6 @@ ob_start();
             <div style="font-size:13px;font-weight:600;color:var(--clr-dark)"><?= e($ann['first_name'].' '.$ann['last_name']) ?></div>
             <div style="font-size:11px;color:var(--clr-muted)"><?= timeAgo($ann['created_at']) ?></div>
           </div>
-          <?php if ($ann['is_pinned']): ?><i class="bi bi-pin-angle-fill" style="color:var(--clr-primary);margin-left:auto"></i><?php endif; ?>
         </div>
         <div class="announcement-title"><?= e($ann['title']) ?></div>
         <div class="announcement-content"><?= e($ann['content']) ?></div>
@@ -454,15 +440,6 @@ ob_start();
           <?php endif; ?>
           <div><strong>Members:</strong> <?= $classroom['member_count'] ?></div>
           <div><strong>Assignments:</strong> <?= count($assignments) ?></div>
-          <?php if ($isAdmin): ?>
-          <div style="margin-top:8px">
-            <div style="font-size:11px;font-weight:600;color:var(--clr-dark);margin-bottom:6px">JOIN CODE</div>
-            <div class="join-code-box">
-              <span class="join-code-value" id="codeDisplay"><?= e($classroom['code']) ?></span>
-              <button class="btn btn-sm btn-ghost" onclick="copyCode('<?= e($classroom['code']) ?>')"><i class="bi bi-copy"></i></button>
-            </div>
-          </div>
-          <?php endif; ?>
         </div>
       </div>
     </div>
@@ -560,7 +537,8 @@ ob_start();
     <p style="font-size:14px;line-height:1.7;color:var(--clr-body);margin-bottom:20px"><?= nl2br(e($viewAssignment['description'])) ?></p>
     <?php endif; ?>
 
-    <!-- Personal to-do toggle (every member, including admins) -->
+    <?php if (!$isAdmin): ?>
+    <!-- Personal to-do toggle -->
     <div style="border-top:1px solid var(--clr-border);padding-top:18px">
       <div class="section-header"><span class="section-title" style="font-size:14px">Your Progress</span></div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -570,49 +548,6 @@ ob_start();
           <i class="bi <?= $viewIsDone ? 'bi-arrow-counterclockwise' : 'bi-check2' ?>"></i>
           <span><?= $viewIsDone ? 'Mark as not done' : 'Mark as done' ?></span>
         </button>
-      </div>
-    </div>
-
-    <?php if ($isAdmin): ?>
-    <!-- Admin: class completion progress -->
-    <?php
-      $doneMembers    = [];
-      $pendingMembers = [];
-      foreach ($members as $m) {
-          if (in_array((int)$m['user_id'], $viewCompletionIds, true)) $doneMembers[] = $m;
-          else $pendingMembers[] = $m;
-      }
-      $totalMembers = count($members);
-      $doneTotal    = count($doneMembers);
-      $pct          = $totalMembers > 0 ? round(($doneTotal / $totalMembers) * 100) : 0;
-    ?>
-    <div style="border-top:1px solid var(--clr-border);padding-top:18px;margin-top:18px">
-      <div class="section-header">
-        <span class="section-title" style="font-size:14px">Class Progress</span>
-        <span style="font-size:12px;color:var(--clr-muted)"><?= $doneTotal ?> of <?= $totalMembers ?> done</span>
-      </div>
-      <div style="height:7px;background:var(--clr-border);border-radius:4px;overflow:hidden;margin-bottom:16px">
-        <div style="width:<?= $pct ?>%;height:100%;background:var(--clr-success);border-radius:4px;transition:width .2s"></div>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Member</th><th style="text-align:right">Status</th></tr></thead>
-          <tbody>
-          <?php foreach (array_merge($doneMembers, $pendingMembers) as $m): ?>
-          <?php $mDone = in_array((int)$m['user_id'], $viewCompletionIds, true); ?>
-          <tr>
-            <td>
-              <div style="display:flex;align-items:center;gap:8px">
-                <div class="user-avatar" style="width:28px;height:28px;font-size:10px"><?= e(getInitials($m['first_name'],$m['last_name'])) ?></div>
-                <?= e($m['first_name'].' '.$m['last_name']) ?>
-                <?php if ((int)$m['user_id'] === $userId): ?><span style="font-size:11px;color:var(--clr-muted)">(you)</span><?php endif; ?>
-              </div>
-            </td>
-            <td style="text-align:right"><span class="badge badge-<?= $mDone ? 'done' : 'pending' ?>"><?= $mDone ? 'Done' : 'Pending' ?></span></td>
-          </tr>
-          <?php endforeach; ?>
-          </tbody>
-        </table>
       </div>
     </div>
     <?php endif; ?>
@@ -644,7 +579,6 @@ ob_start();
           <div class="assignment-item-meta">Due <?= formatDate($asgn['deadline']) ?><?php if (!empty($asgn['subject_code'])): ?> · <?= e($asgn['subject_code']) ?><?php endif; ?></div>
         </div>
         <?php if ($isAdmin): ?>
-        <span class="badge badge-default"><?= (int)$asgn['done_count'] ?>/<?= $classroom['member_count'] ?> done</span>
         <?php if ($asgn['status'] === 'Draft'): ?><span class="badge badge-pending">Draft</span><?php endif; ?>
         <button class="btn btn-sm btn-ghost btn-icon" onclick="event.preventDefault();deleteAssignment(<?= $asgn['assignment_id'] ?>)" title="Delete"><i class="bi bi-trash" style="color:var(--clr-danger)"></i></button>
         <?php elseif ($done): ?>
@@ -675,12 +609,10 @@ ob_start();
     <?php foreach ($announcements as $ann): ?>
     <div class="announcement-item">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <?php if ($ann['is_pinned']): ?><i class="bi bi-pin-angle-fill" style="color:var(--clr-primary)"></i><?php endif; ?>
         <span class="announcement-title"><?= e($ann['title']) ?></span>
-        <?php if (!empty($ann['subject_code'])): ?><span class="badge badge-default"><?= e($ann['subject_code']) ?></span><?php endif; ?>
         <?php if ($isAdmin): ?>
         <div style="margin-left:auto;display:flex;gap:4px">
-          <button class="btn btn-sm btn-ghost btn-icon" onclick='editAnnouncement(<?= json_encode(["id"=>$ann['announcement_id'],"title"=>$ann['title'],"content"=>$ann['content'],"is_pinned"=>$ann['is_pinned']]) ?>)'><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-ghost btn-icon" onclick='editAnnouncement(<?= json_encode(["id"=>$ann['announcement_id'],"title"=>$ann['title'],"content"=>$ann['content']]) ?>)'><i class="bi bi-pencil"></i></button>
           <button class="btn btn-sm btn-ghost btn-icon" onclick="deleteAnnouncement(<?= $ann['announcement_id'] ?>)"><i class="bi bi-trash" style="color:var(--clr-danger)"></i></button>
         </div>
         <?php endif; ?>
@@ -744,23 +676,7 @@ ob_start();
   <div class="card fade-in">
     <div class="section-header">
       <span class="section-title">Members (<?= count($members) ?>)</span>
-      <?php if ($isAdmin): ?>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-outline" onclick="copyCode('<?= e($classroom['code']) ?>')"><i class="bi bi-copy"></i> Copy Code</button>
-        <button class="btn btn-ghost" id="regenCodeBtn"><i class="bi bi-arrow-clockwise"></i> New Code</button>
-      </div>
-      <?php endif; ?>
     </div>
-
-    <?php if ($isAdmin): ?>
-    <div class="join-code-box" style="margin-bottom:16px">
-      <div>
-        <div style="font-size:11px;font-weight:600;color:var(--clr-primary);margin-bottom:3px">CLASSROOM CODE — share this to invite members</div>
-        <span class="join-code-value" id="codeDisplay2"><?= e($classroom['code']) ?></span>
-      </div>
-      <button class="btn btn-sm btn-primary" onclick="copyCode('<?= e($classroom['code']) ?>')"><i class="bi bi-copy"></i> Copy</button>
-    </div>
-    <?php endif; ?>
 
     <div class="table-wrap">
       <table class="data-table">
@@ -892,10 +808,9 @@ function openCreateAnnouncement() {
   showModal('New Announcement',`
     <div class="form-group"><label class="form-label">Title *</label><input type="text" id="anTitle" class="form-control" placeholder="Announcement title"></div>
     <div class="form-group"><label class="form-label">Content</label><textarea id="anContent" class="form-control" rows="4" placeholder="Write your announcement…"></textarea></div>
-    <div class="form-group" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="anPin"><label for="anPin" style="font-size:13px;font-weight:500">Pin this announcement</label></div>
   `,`<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doCreateAnn">Post</button>`);
   document.getElementById('doCreateAnn').onclick = async()=>{
-    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_announcement',semester_id:SELECTED_SEMESTER_ID,title:document.getElementById('anTitle').value,content:document.getElementById('anContent').value,is_pinned:document.getElementById('anPin').checked?1:0});
+    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_announcement',semester_id:SELECTED_SEMESTER_ID,title:document.getElementById('anTitle').value,content:document.getElementById('anContent').value});
     if(res.success){toast(res.message,'success');hideModal();setTimeout(()=>location.reload(),800);}else toast(res.message,'error');
   };
 }
@@ -904,10 +819,9 @@ function editAnnouncement(data) {
   showModal('Edit Announcement',`
     <div class="form-group"><label class="form-label">Title</label><input type="text" id="eaTitle" class="form-control" value="${escapeHtml(data.title)}"></div>
     <div class="form-group"><label class="form-label">Content</label><textarea id="eaContent" class="form-control" rows="4">${escapeHtml(data.content)}</textarea></div>
-    <div class="form-group" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="eaPin" ${data.is_pinned?'checked':''}><label for="eaPin" style="font-size:13px;font-weight:500">Pinned</label></div>
   `,`<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doEditAnn">Save</button>`);
   document.getElementById('doEditAnn').onclick = async()=>{
-    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'update_announcement',id:data.id,title:document.getElementById('eaTitle').value,content:document.getElementById('eaContent').value,is_pinned:document.getElementById('eaPin').checked?1:0});
+    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'update_announcement',id:data.id,title:document.getElementById('eaTitle').value,content:document.getElementById('eaContent').value});
     if(res.success){toast(res.message,'success');hideModal();setTimeout(()=>location.reload(),800);}else toast(res.message,'error');
   };
 }
@@ -966,24 +880,26 @@ function kickMember(userId,name){
   });
 }
 
-document.getElementById('regenCodeBtn')?.addEventListener('click', async()=>{
+let currentJoinCode = <?= json_encode($classroom['code']) ?>;
+
+async function regenerateCode(){
   if(!confirm('Generate a new classroom code? The old code will stop working.')) return;
   const res=await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'regen_code'});
   if(res.success){
+    currentJoinCode = res.code;
     toast(res.message,'success');
     document.getElementById('codeDisplay') && (document.getElementById('codeDisplay').textContent=res.code);
-    document.getElementById('codeDisplay2') && (document.getElementById('codeDisplay2').textContent=res.code);
   }
-});
+}
 
 document.getElementById('showCodeBtn')?.addEventListener('click',()=>{
   showModal('Classroom Join Code',`
     <p style="font-size:13px;color:var(--clr-muted);margin-bottom:16px">Share this code with students to let them join your classroom.</p>
     <div class="join-code-box" style="margin-bottom:12px">
-      <span class="join-code-value"><?= e($classroom['code']) ?></span>
-      <button class="btn btn-sm btn-primary" onclick="copyCode('<?= e($classroom['code']) ?>')"><i class="bi bi-copy"></i> Copy</button>
+      <span class="join-code-value" id="codeDisplay">${escapeHtml(currentJoinCode)}</span>
+      <button class="btn btn-sm btn-primary" onclick="copyCode(currentJoinCode)"><i class="bi bi-copy"></i> Copy</button>
     </div>
-  `,`<button class="btn btn-ghost" onclick="hideModal()">Close</button>`);
+  `,`<button class="btn btn-ghost" onclick="hideModal()">Close</button><button class="btn btn-outline" onclick="regenerateCode()"><i class="bi bi-arrow-clockwise"></i> New Code</button>`);
 });
 
 function editClassroom() {

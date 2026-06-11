@@ -21,14 +21,6 @@ if (isset($_GET['_ajax'])) {
         if (ClassroomModel::isMember($classroom['classroom_id'], $userId))
             jsonResponse(['success'=>false,'message'=>'You are already a member of this classroom.']);
         ClassroomModel::join($classroom['classroom_id'], $userId);
-        // Notify admins
-        $members = ClassroomModel::getMembers($classroom['classroom_id']);
-        $adminIds = array_column(array_filter($members, fn($m)=>$m['role']==='Admin'), 'user_id');
-        $user = UserModel::findById($userId);
-        UserModel::pushNotification($adminIds, 'join', 'New Member Joined',
-            ($user['first_name'].' '.$user['last_name']).' joined '.$classroom['name'],
-            APP_URL.'/classroom.php?id='.$classroom['classroom_id'].'&tab=members'
-        );
         jsonResponse(['success'=>true,'message'=>'Joined '.$classroom['name'].'!','classroom_id'=>$classroom['classroom_id']]);
     }
 
@@ -106,15 +98,11 @@ ob_start();
         <div style="font-size:12px;color:rgba(255,255,255,.7);margin-top:4px">Code: <?= e($c['code']) ?></div>
       </div>
       <div class="classroom-card-body">
-        <?php if ($c['current_semester']): ?>
-        <div class="classroom-meta"><i class="bi bi-calendar3"></i><?= e($c['current_semester']) ?></div>
-        <?php endif; ?>
         <?php if ($c['description']): ?>
         <div style="font-size:12px;color:var(--clr-muted)"><?= e(truncate($c['description'],80)) ?></div>
         <?php endif; ?>
       </div>
       <div class="classroom-footer">
-        <div class="classroom-stat"><i class="bi bi-people"></i><?= $c['member_count'] ?> members · <?= $c['course_count'] ?> courses</div>
         <span class="classroom-role-badge <?= $c['my_role']==='Admin'?'role-admin':'role-member' ?>"><?= $c['my_role'] ?></span>
       </div>
     </a>

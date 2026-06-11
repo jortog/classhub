@@ -1,6 +1,6 @@
 # ClassHub v2 - Classroom Management System
 
-ClassHub v2 is a PHP/MySQL classroom management app with classroom spaces, assignments, announcements, groups, schedules, notifications, and profile settings. Assignments are tracking-only: each member simply marks one done or pending — there is no grading or file submission.
+ClassHub v2 is a PHP/MySQL classroom management app with classroom spaces, assignments, announcements, groups, schedules, and profile settings. Assignments are tracking-only: each member simply marks one done or pending — there is no grading or file submission.
 
 ## Stack
 
