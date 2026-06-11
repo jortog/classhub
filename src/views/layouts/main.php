@@ -29,19 +29,12 @@
       </a>
 
       <div class="sidebar-divider"></div>
-      <div class="sidebar-section-label">Academics</div>
 
       <a href="<?= APP_URL ?>/assignments.php" class="sidebar-link <?= ($activePage??'')==='assignments' ? 'active' : '' ?>">
         <i class="bi bi-journal-text"></i> Assignments
       </a>
       <a href="<?= APP_URL ?>/announcements.php" class="sidebar-link <?= ($activePage??'')==='announcements' ? 'active' : '' ?>">
         <i class="bi bi-megaphone-fill"></i> Announcements
-      </a>
-      <a href="<?= APP_URL ?>/groups.php" class="sidebar-link <?= ($activePage??'')==='groups' ? 'active' : '' ?>">
-        <i class="bi bi-people-fill"></i> Groups
-      </a>
-      <a href="<?= APP_URL ?>/grades.php" class="sidebar-link <?= ($activePage??'')==='grades' ? 'active' : '' ?>">
-        <i class="bi bi-bar-chart-fill"></i> Grades
       </a>
 
       <div class="sidebar-divider"></div>

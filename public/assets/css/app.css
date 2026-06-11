@@ -399,6 +399,8 @@ body {
   align-items: center;
   gap: 14px;
 }
+a.stat-card { transition: box-shadow .15s, border-color .15s, transform .15s; }
+a.stat-card:hover { box-shadow: var(--shadow-sm); border-color: var(--clr-primary); transform: translateY(-1px); }
 
 .stat-icon {
   width: 44px; height: 44px;
@@ -573,11 +575,32 @@ select.form-control { appearance: none; }
 .badge-submitted { background: #DBEAFE; color: #1D4ED8; }
 .badge-late      { background: #FEE2E2; color: #991B1B; }
 .badge-graded    { background: #DCFCE7; color: #166534; }
+.badge-done      { background: #DCFCE7; color: #166534; }
 .badge-returned  { background: #F3E8FF; color: #6B21A8; }
 .badge-pending   { background: #FEF9C3; color: #854D0E; }
 .badge-default   { background: var(--clr-bg); color: var(--clr-muted); }
 .badge-admin     { background: #FEF3C7; color: #92400E; }
 .badge-member    { background: #F0F9FF; color: #0C4A6E; }
+
+/* ── TO-DO CHECKBOX ── */
+.todo-check {
+  width: 30px; height: 30px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 2px solid var(--clr-border);
+  background: var(--clr-surface);
+  color: transparent;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.todo-check:hover { border-color: var(--clr-success); color: var(--clr-success); }
+.todo-check.checked {
+  background: var(--clr-success);
+  border-color: var(--clr-success);
+  color: #fff;
+}
 
 /* ── ASSIGNMENT CARDS ── */
 .assignment-list { display: flex; flex-direction: column; gap: 10px; }

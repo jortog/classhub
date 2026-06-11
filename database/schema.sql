@@ -135,8 +135,9 @@ CREATE TABLE IF NOT EXISTS `classroom_members` (
 
 -- ============================================================
 -- TABLE: assignments
--- Assignments remain attached to a section classroom, and can optionally
--- be scoped to a semester and subject/course offering.
+-- Assignments are shared to-do items for a section classroom, and can
+-- optionally be scoped to a semester and subject/course offering. Each
+-- member tracks their own done/not-done state; there is no grading.
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `assignments` (
   `assignment_id` INT UNSIGNED  NOT NULL AUTO_INCREMENT,
@@ -146,8 +147,6 @@ CREATE TABLE IF NOT EXISTS `assignments` (
   `title`         VARCHAR(200)  NOT NULL,
   `description`   TEXT          NULL DEFAULT NULL,
   `deadline`      DATETIME      NOT NULL,
-  `max_points`    DECIMAL(6,2)  NOT NULL DEFAULT 100,
-  `attachment`    VARCHAR(255)  NULL DEFAULT NULL,
   `status`        ENUM('Draft','Published','Closed') NOT NULL DEFAULT 'Published',
   `created_by`    INT UNSIGNED  NOT NULL,
   `created_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -167,24 +166,21 @@ CREATE TABLE IF NOT EXISTS `assignments` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- TABLE: submissions
+-- TABLE: assignment_completions
+-- One row per member who has marked an assignment as done. The absence
+-- of a row means the assignment is still on that member's to-do list.
 -- ============================================================
-CREATE TABLE IF NOT EXISTS `submissions` (
-  `submission_id`   INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS `assignment_completions` (
+  `completion_id`   INT UNSIGNED  NOT NULL AUTO_INCREMENT,
   `assignment_id`   INT UNSIGNED  NOT NULL,
   `user_id`         INT UNSIGNED  NOT NULL,
-  `file_path`       VARCHAR(255)  NULL DEFAULT NULL,
-  `original_name`   VARCHAR(255)  NULL DEFAULT NULL,
-  `submission_date` DATETIME      NULL DEFAULT NULL,
-  `status`          ENUM('Pending','Submitted','Late','Graded') NOT NULL DEFAULT 'Pending',
-  `grade`           DECIMAL(6,2)  NULL DEFAULT NULL,
-  `feedback`        TEXT          NULL DEFAULT NULL,
-  PRIMARY KEY (`submission_id`),
-  UNIQUE KEY `uq_submission` (`assignment_id`, `user_id`),
+  `completed_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`completion_id`),
+  UNIQUE KEY `uq_completion` (`assignment_id`, `user_id`),
   KEY `idx_user` (`user_id`),
-  CONSTRAINT `fk_submission_assignment`
+  CONSTRAINT `fk_completion_assignment`
     FOREIGN KEY (`assignment_id`) REFERENCES `assignments` (`assignment_id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_submission_user`
+  CONSTRAINT `fk_completion_user`
     FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -330,12 +326,12 @@ INSERT INTO `classroom_members` (`classroom_id`, `user_id`, `role`) VALUES
 (1,2,'Member'),(1,3,'Member'),(1,4,'Member'),(1,5,'Member');
 
 -- Demo assignments scoped to the 2nd semester subjects.
-INSERT INTO `assignments` (`classroom_id`, `semester_id`, `course_id`, `title`, `description`, `deadline`, `max_points`, `status`, `created_by`) VALUES
-(1, 2, 1, 'HTML/CSS Portfolio Page', 'Create a personal portfolio page using HTML and CSS.', DATE_ADD(NOW(), INTERVAL 7 DAY), 100, 'Published', 1),
-(1, 2, 1, 'JavaScript Calculator', 'Build a functional calculator using vanilla JavaScript.', DATE_ADD(NOW(), INTERVAL 14 DAY), 100, 'Published', 1),
-(1, 2, 2, 'Security Risk Assessment', 'Identify and analyze security risks in a given scenario.', DATE_ADD(NOW(), INTERVAL 5 DAY), 100, 'Published', 1),
-(1, 2, 3, 'Software Requirements Draft', 'Draft the functional and non-functional requirements for your class project.', DATE_ADD(NOW(), INTERVAL 10 DAY), 100, 'Published', 1),
-(1, 2, 5, 'AI Search Algorithm Report', 'Implement and compare BFS and DFS search algorithms.', DATE_ADD(NOW(), INTERVAL 3 DAY), 100, 'Published', 1);
+INSERT INTO `assignments` (`classroom_id`, `semester_id`, `course_id`, `title`, `description`, `deadline`, `status`, `created_by`) VALUES
+(1, 2, 1, 'HTML/CSS Portfolio Page', 'Create a personal portfolio page using HTML and CSS.', DATE_ADD(NOW(), INTERVAL 7 DAY), 'Published', 1),
+(1, 2, 1, 'JavaScript Calculator', 'Build a functional calculator using vanilla JavaScript.', DATE_ADD(NOW(), INTERVAL 14 DAY), 'Published', 1),
+(1, 2, 2, 'Security Risk Assessment', 'Identify and analyze security risks in a given scenario.', DATE_ADD(NOW(), INTERVAL 5 DAY), 'Published', 1),
+(1, 2, 3, 'Software Requirements Draft', 'Draft the functional and non-functional requirements for your class project.', DATE_ADD(NOW(), INTERVAL 10 DAY), 'Published', 1),
+(1, 2, 5, 'AI Search Algorithm Report', 'Implement and compare BFS and DFS search algorithms.', DATE_ADD(NOW(), INTERVAL 3 DAY), 'Published', 1);
 
 -- Demo announcements.
 INSERT INTO `announcements` (`classroom_id`, `semester_id`, `course_id`, `title`, `content`, `is_pinned`, `posted_by`) VALUES
@@ -343,9 +339,8 @@ INSERT INTO `announcements` (`classroom_id`, `semester_id`, `course_id`, `title`
 (1, 2, 1, 'Web Development Activities', 'Web Development activities and deadlines will be posted here under the same BSCS 3-1 classroom.', 0, 1),
 (1, 2, 5, 'AI Project Groups', 'Project groups for this semester will be managed in the Groups tab.', 0, 1);
 
--- Demo submissions.
-INSERT INTO `submissions` (`assignment_id`, `user_id`, `status`, `grade`, `submission_date`) VALUES
-(1, 2, 'Graded', 88, NOW()),
-(1, 3, 'Submitted', NULL, NOW()),
-(2, 2, 'Pending', NULL, NULL),
-(5, 2, 'Graded', 78, NOW());
+-- Demo completions (members who ticked an assignment off their to-do list).
+INSERT INTO `assignment_completions` (`assignment_id`, `user_id`) VALUES
+(1, 2),
+(1, 3),
+(5, 2);

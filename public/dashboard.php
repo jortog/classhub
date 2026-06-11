@@ -12,15 +12,18 @@ $classrooms = ClassroomModel::getForUser($userId);
 $upcoming   = AssignmentModel::getUpcoming($userId, 5);
 $recent     = AnnouncementModel::getRecent($userId, 4);
 
-// Stats
-$totalClassrooms = count($classrooms);
-$totalAssignments = 0; $pending = 0; $submitted = 0;
-foreach ($classrooms as $c) $totalAssignments += $c['assignment_count'];
-
-$submissions = AssignmentModel::getUserSubmissions($userId);
-foreach ($submissions as $s) {
-    if ($s['status'] === 'Submitted' || $s['status'] === 'Late') $submitted++;
-    elseif ($s['status'] === 'Pending') $pending++;
+// Assignment tracking stats across all the member's classrooms.
+// These intentionally focus on what's actionable now (open / due soon /
+// overdue) instead of an ever-growing lifetime total.
+$todoItems = AssignmentModel::getUserTodo($userId);
+$pending = 0; $dueSoon = 0; $overdue = 0; $completed = 0;
+$weekFromNow = strtotime('+7 days');
+foreach ($todoItems as $t) {
+    if ($t['is_done']) { $completed++; continue; }
+    $pending++;
+    $dl = strtotime($t['deadline']);
+    if ($dl < time())            $overdue++;
+    elseif ($dl <= $weekFromNow) $dueSoon++;
 }
 
 $pageTitle  = 'Dashboard';
@@ -31,12 +34,12 @@ ob_start();
 <!-- Stats -->
 <div class="stat-grid">
   <?php foreach ([
-    ['My Classrooms',   $totalClassrooms,    'bi-grid-3x3-gap-fill', '#DBEAFE','#2563EB'],
-    ['Assignments',     $totalAssignments,   'bi-journal-text',      '#DCFCE7','#16A34A'],
-    ['Submitted',       $submitted,          'bi-check-circle-fill', '#F3E8FF','#7C3AED'],
-    ['Pending',         $pending,            'bi-clock-fill',        '#FEF3C7','#D97706'],
-  ] as [$label, $val, $icon, $bg, $color]): ?>
-  <div class="stat-card">
+    ['Pending',       $pending,   'bi-list-check',              '#DBEAFE','#2563EB', 'Assignments still to do'],
+    ['Due This Week', $dueSoon,   'bi-calendar-week-fill',      '#DCFCE7','#16A34A', 'Pending and due within 7 days'],
+    ['Overdue',       $overdue,   'bi-exclamation-circle-fill', '#FEE2E2','#DC2626', 'Past the deadline, not done'],
+    ['Completed',     $completed, 'bi-check-circle-fill',       '#F3E8FF','#7C3AED', 'Assignments you have marked done'],
+  ] as [$label, $val, $icon, $bg, $color, $hint]): ?>
+  <a href="<?= APP_URL ?>/assignments.php" class="stat-card" style="text-decoration:none;color:inherit" title="<?= e($hint) ?>">
     <div class="stat-icon" style="background:<?= $bg ?>;color:<?= $color ?>">
       <i class="bi <?= $icon ?>"></i>
     </div>
@@ -44,7 +47,7 @@ ob_start();
       <div class="stat-info-val"><?= $val ?></div>
       <div class="stat-info-label"><?= $label ?></div>
     </div>
-  </div>
+  </a>
   <?php endforeach; ?>
 </div>
 
@@ -73,7 +76,7 @@ ob_start();
         <?php foreach (array_slice($classrooms, 0, 4) as $c): ?>
         <a href="<?= APP_URL ?>/classroom.php?id=<?= $c['classroom_id'] ?>" class="classroom-card">
           <div class="classroom-card-header" style="background:<?= e($c['color']) ?>;color:<?= e($c['color']) ?>">
-            <?php if ($c['section_code']): ?>
+            <?php if (!empty($c['section_code']) && strcasecmp(trim($c['section_code']), trim($c['name'])) !== 0): ?>
             <div class="classroom-card-code"><?= e($c['section_code']) ?></div>
             <?php endif; ?>
             <div class="classroom-card-name"><?= e($c['name']) ?></div>

@@ -120,7 +120,6 @@ if (isset($_GET['_ajax'])) {
             'title'        => $title,
             'description'  => strip_tags($body['description'] ?? ''),
             'deadline'     => $body['deadline'] ?? date('Y-m-d H:i:s', strtotime('+7 days')),
-            'max_points'   => (float)($body['max_points'] ?? 100),
             'status'       => $body['status'] ?? 'Published',
             'created_by'   => $userId,
         ]);
@@ -140,20 +139,20 @@ if (isset($_GET['_ajax'])) {
         jsonResponse(['success'=>true,'message'=>'Assignment deleted.']);
     }
 
-    if ($action === 'grade_submission' && $isAdmin) {
+    // Any member can tick an assignment off (or back onto) their own to-do list.
+    if ($action === 'toggle_done') {
         requireCsrf();
         $assignment = $getAssignmentInClassroom((int)($body['assignment_id']??0));
-        $targetUserId = (int)($body['user_id']??0);
-        if (!ClassroomModel::isMember($classroomId, $targetUserId)) {
-            jsonResponse(['success'=>false,'message'=>'Student is not a member of this classroom.'], 403);
+        if ($assignment['status'] !== 'Published') {
+            jsonResponse(['success'=>false,'message'=>'This assignment is not active.']);
         }
-        if (!AssignmentModel::getSubmission((int)$assignment['assignment_id'], $targetUserId)) {
-            jsonResponse(['success'=>false,'message'=>'Submission not found.'], 404);
+        $done = !empty($body['done']);
+        if ($done) {
+            AssignmentModel::markDone((int)$assignment['assignment_id'], $userId);
+        } else {
+            AssignmentModel::markUndone((int)$assignment['assignment_id'], $userId);
         }
-        AssignmentModel::gradeSubmission((int)$assignment['assignment_id'],$targetUserId,(float)($body['grade']??0),$body['feedback']??'');
-        // Notify student
-        UserModel::pushNotification([$targetUserId],'grade','Assignment Graded','Your submission has been graded.',APP_URL.'/grades.php');
-        jsonResponse(['success'=>true,'message'=>'Graded!']);
+        jsonResponse(['success'=>true,'done'=>$done,'message'=>$done ? 'Marked as done.' : 'Marked as not done.']);
     }
 
     // Announcements
@@ -356,36 +355,6 @@ if (isset($_GET['_ajax'])) {
     jsonResponse(['success'=>false,'message'=>'Unknown action.']);
 }
 
-// File submission (multipart)
-if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['action']) && $_POST['action']==='submit_assignment') {
-    if (!isset($_SESSION['user_id'])) redirect(APP_URL.'/login.php');
-    requireCsrf();
-    $assignmentId = (int)($_POST['assignment_id']??0);
-    $assignment   = AssignmentModel::getById($assignmentId);
-    if (!$assignment || $assignment['classroom_id'] != $classroomId) {
-        jsonResponse(['success'=>false,'message'=>'Assignment not found.']);
-    }
-    if ($assignment['status'] !== 'Published') {
-        jsonResponse(['success'=>false,'message'=>'This assignment is not accepting submissions.']);
-    }
-    if (!empty($_FILES['file'])) {
-        $uploaded = handleFileUpload($_FILES['file'], UPLOAD_ASSIGNMENTS, ALLOWED_EXTENSIONS);
-        if ($uploaded) {
-            AssignmentModel::upsertSubmission($assignmentId,$userId,['file_path'=>$uploaded,'original_name'=>$_FILES['file']['name']]);
-            // Notify admins
-            $admins = array_filter(ClassroomModel::getMembers($classroomId),fn($m)=>$m['role']==='Admin');
-            $adminIds = array_column($admins,'user_id');
-            $user = UserModel::findById($userId);
-            UserModel::pushNotification($adminIds,'submission',($user['first_name'].' '.$user['last_name']).' submitted an assignment',
-                $assignment['title'].' — '.$classroom['name'],
-                APP_URL.'/classroom.php?id='.$classroomId.'&tab=assignments'.$semesterQuery.'&view='.$assignmentId
-            );
-            jsonResponse(['success'=>true,'message'=>'Submitted successfully!']);
-        }
-    }
-    jsonResponse(['success'=>false,'message'=>'Upload failed. Check file type and size.']);
-}
-
 // Load data for current tab
 $assignments   = $isAdmin
     ? AssignmentModel::getAllForClassroom($classroomId, $selectedSemesterId)
@@ -403,8 +372,8 @@ if ($viewAssignment && (
 )) {
     redirect(APP_URL . '/classroom.php?id=' . $classroomId . '&tab=assignments' . $semesterQuery);
 }
-$viewSubmissions  = ($viewAssignment && $isAdmin) ? AssignmentModel::getSubmissions($viewAssignmentId) : [];
-$mySubmission     = $viewAssignment ? AssignmentModel::getSubmission($viewAssignmentId, $userId) : null;
+$viewCompletionIds = $viewAssignment ? AssignmentModel::getCompletionUserIds($viewAssignmentId) : [];
+$viewIsDone        = in_array($userId, $viewCompletionIds, true);
 
 $pageTitle  = e($classroom['name']);
 $activePage = 'classrooms';
@@ -413,7 +382,9 @@ ob_start();
 
 <!-- Classroom Banner -->
 <div class="classroom-banner fade-in" style="background:<?= e($classroom['color']) ?>">
-  <div class="classroom-banner-code"><?= e($classroom['section_code'] ?? 'CLASSROOM') ?></div>
+  <?php if (!empty($classroom['section_code']) && strcasecmp(trim($classroom['section_code']), trim($classroom['name'])) !== 0): ?>
+  <div class="classroom-banner-code"><?= e($classroom['section_code']) ?></div>
+  <?php endif; ?>
   <div class="classroom-banner-name"><?= e($classroom['name']) ?></div>
   <div class="classroom-banner-meta">
     <?php if ($selectedSemester): ?><span><i class="bi bi-calendar3"></i> <?= e($selectedSemester['term_name']) ?></span><?php endif; ?>
@@ -579,7 +550,7 @@ ob_start();
       <div style="flex:1">
         <h2 style="font-size:19px;font-weight:700;color:var(--clr-dark);margin-bottom:6px"><?= e($viewAssignment['title']) ?></h2>
         <div style="font-size:12px;color:var(--clr-muted)">
-          Due <?= formatDateTime($viewAssignment['deadline']) ?> · <?= $viewAssignment['max_points'] ?> points
+          Due <?= formatDateTime($viewAssignment['deadline']) ?>
           <?php if (!empty($viewAssignment['subject_code'])): ?> · <?= e($viewAssignment['subject_code']) ?><?php endif; ?>
           <?php if (isPastDeadline($viewAssignment['deadline'])): ?><span class="badge badge-late" style="margin-left:6px">Overdue</span><?php endif; ?>
         </div>
@@ -589,77 +560,60 @@ ob_start();
     <p style="font-size:14px;line-height:1.7;color:var(--clr-body);margin-bottom:20px"><?= nl2br(e($viewAssignment['description'])) ?></p>
     <?php endif; ?>
 
-    <?php if (!$isAdmin): ?>
-    <!-- Student submission form -->
+    <!-- Personal to-do toggle (every member, including admins) -->
     <div style="border-top:1px solid var(--clr-border);padding-top:18px">
-      <div class="section-header"><span class="section-title" style="font-size:14px">Your Submission</span></div>
-      <?php if ($mySubmission && $mySubmission['status'] !== 'Pending'): ?>
-      <div style="background:var(--clr-primary-lt);border-radius:var(--radius);padding:14px;margin-bottom:14px">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-          <span class="badge badge-<?= strtolower($mySubmission['status']) ?>"><?= $mySubmission['status'] ?></span>
-          <?php if ($mySubmission['grade'] !== null): ?>
-          <strong style="font-size:14px"><?= $mySubmission['grade'] ?>/<?= $viewAssignment['max_points'] ?></strong>
-          <?php endif; ?>
-        </div>
-        <?php if ($mySubmission['feedback']): ?>
-        <div style="font-size:13px;color:var(--clr-body)"><strong>Feedback:</strong> <?= e($mySubmission['feedback']) ?></div>
-        <?php endif; ?>
-        <div style="font-size:12px;color:var(--clr-muted);margin-top:4px">Submitted <?= formatDateTime($mySubmission['submission_date']) ?></div>
+      <div class="section-header"><span class="section-title" style="font-size:14px">Your Progress</span></div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span class="badge badge-<?= $viewIsDone ? 'done' : 'pending' ?>" id="myDoneBadge"><?= $viewIsDone ? 'Done' : 'Pending' ?></span>
+        <button class="btn <?= $viewIsDone ? 'btn-outline' : 'btn-primary' ?>" id="toggleDoneBtn"
+                data-id="<?= $viewAssignment['assignment_id'] ?>" data-done="<?= $viewIsDone ? '1' : '0' ?>">
+          <i class="bi <?= $viewIsDone ? 'bi-arrow-counterclockwise' : 'bi-check2' ?>"></i>
+          <span><?= $viewIsDone ? 'Mark as not done' : 'Mark as done' ?></span>
+        </button>
       </div>
-      <?php endif; ?>
-      <form id="submitForm" enctype="multipart/form-data">
-        <input type="hidden" name="action" value="submit_assignment">
-        <input type="hidden" name="csrf_token" value="<?= csrfToken() ?>">
-        <input type="hidden" name="assignment_id" value="<?= $viewAssignment['assignment_id'] ?>">
-        <div class="drop-zone" id="dropZone">
-          <i class="bi bi-cloud-upload"></i>
-          <p class="drop-label">Drag & drop or click to upload your file</p>
-          <p style="font-size:11px;margin-top:4px;color:var(--clr-faint)">PDF, DOC, DOCX, ZIP, PNG, JPG · Max 10MB</p>
-          <input type="file" name="file" id="fileInput" style="display:none" accept=".pdf,.doc,.docx,.zip,.rar,.png,.jpg,.jpeg,.txt,.pptx,.xlsx">
-        </div>
-        <div style="margin-top:12px;text-align:right">
-          <button type="submit" class="btn btn-primary"><i class="bi bi-send"></i> Submit</button>
-        </div>
-      </form>
     </div>
-    <?php else: ?>
-    <!-- Admin: view all submissions -->
-    <div style="border-top:1px solid var(--clr-border);padding-top:18px">
+
+    <?php if ($isAdmin): ?>
+    <!-- Admin: class completion progress -->
+    <?php
+      $doneMembers    = [];
+      $pendingMembers = [];
+      foreach ($members as $m) {
+          if (in_array((int)$m['user_id'], $viewCompletionIds, true)) $doneMembers[] = $m;
+          else $pendingMembers[] = $m;
+      }
+      $totalMembers = count($members);
+      $doneTotal    = count($doneMembers);
+      $pct          = $totalMembers > 0 ? round(($doneTotal / $totalMembers) * 100) : 0;
+    ?>
+    <div style="border-top:1px solid var(--clr-border);padding-top:18px;margin-top:18px">
       <div class="section-header">
-        <span class="section-title" style="font-size:14px">Submissions (<?= count($viewSubmissions) ?>)</span>
+        <span class="section-title" style="font-size:14px">Class Progress</span>
+        <span style="font-size:12px;color:var(--clr-muted)"><?= $doneTotal ?> of <?= $totalMembers ?> done</span>
       </div>
-      <?php if (empty($viewSubmissions)): ?>
-      <div class="empty-state" style="padding:20px"><i class="bi bi-inbox"></i><p>No submissions yet.</p></div>
-      <?php else: ?>
+      <div style="height:7px;background:var(--clr-border);border-radius:4px;overflow:hidden;margin-bottom:16px">
+        <div style="width:<?= $pct ?>%;height:100%;background:var(--clr-success);border-radius:4px;transition:width .2s"></div>
+      </div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Student</th><th>Submitted</th><th>Status</th><th>Grade</th><th>Action</th></tr></thead>
+          <thead><tr><th>Member</th><th style="text-align:right">Status</th></tr></thead>
           <tbody>
-          <?php foreach ($viewSubmissions as $sub): ?>
+          <?php foreach (array_merge($doneMembers, $pendingMembers) as $m): ?>
+          <?php $mDone = in_array((int)$m['user_id'], $viewCompletionIds, true); ?>
           <tr>
             <td>
               <div style="display:flex;align-items:center;gap:8px">
-                <div class="user-avatar" style="width:28px;height:28px;font-size:10px"><?= e(getInitials($sub['first_name'],$sub['last_name'])) ?></div>
-                <?= e($sub['first_name'].' '.$sub['last_name']) ?>
+                <div class="user-avatar" style="width:28px;height:28px;font-size:10px"><?= e(getInitials($m['first_name'],$m['last_name'])) ?></div>
+                <?= e($m['first_name'].' '.$m['last_name']) ?>
+                <?php if ((int)$m['user_id'] === $userId): ?><span style="font-size:11px;color:var(--clr-muted)">(you)</span><?php endif; ?>
               </div>
             </td>
-            <td style="font-size:12px;color:var(--clr-muted)"><?= $sub['submission_date'] ? formatDateTime($sub['submission_date']) : '—' ?></td>
-            <td><span class="badge badge-<?= strtolower($sub['status']) ?>"><?= $sub['status'] ?></span></td>
-            <td><?= $sub['grade'] !== null ? $sub['grade'].'/'.$viewAssignment['max_points'] : '—' ?></td>
-            <td>
-              <button class="btn btn-sm btn-primary" onclick='openGradeModal(<?= json_encode(['assignment_id'=>$viewAssignment['assignment_id'],'user_id'=>$sub['user_id'],'name'=>$sub['first_name'].' '.$sub['last_name'],'grade'=>$sub['grade'],'feedback'=>$sub['feedback'],'max'=>$viewAssignment['max_points']]) ?>)'>
-                <?= $sub['grade']!==null ? 'Edit Grade' : 'Grade' ?>
-              </button>
-              <?php if ($sub['file_path']): ?>
-              <a href="<?= APP_URL ?>/assets/uploads/assignments/<?= e($sub['file_path']) ?>" target="_blank" class="btn btn-sm btn-ghost"><i class="bi bi-download"></i></a>
-              <?php endif; ?>
-            </td>
+            <td style="text-align:right"><span class="badge badge-<?= $mDone ? 'done' : 'pending' ?>"><?= $mDone ? 'Done' : 'Pending' ?></span></td>
           </tr>
           <?php endforeach; ?>
           </tbody>
         </table>
       </div>
-      <?php endif; ?>
     </div>
     <?php endif; ?>
   </div>
@@ -675,22 +629,30 @@ ob_start();
     <?php else: ?>
     <div class="assignment-list">
       <?php foreach ($assignments as $asgn): ?>
-      <?php $sub = AssignmentModel::getSubmission($asgn['assignment_id'],$userId); ?>
+      <?php $done = !$isAdmin && AssignmentModel::isDone($asgn['assignment_id'], $userId); ?>
       <a href="<?= APP_URL ?>/classroom.php?id=<?= $classroomId ?>&tab=assignments<?= $semesterQuery ?>&view=<?= $asgn['assignment_id'] ?>" class="assignment-item">
+        <?php if (!$isAdmin): ?>
+        <button type="button" class="todo-check <?= $done ? 'checked' : '' ?>" data-id="<?= $asgn['assignment_id'] ?>" data-done="<?= $done ? '1' : '0' ?>"
+                onclick="event.preventDefault();event.stopPropagation();toggleDone(this)" title="<?= $done ? 'Mark as not done' : 'Mark as done' ?>">
+          <i class="bi bi-check-lg"></i>
+        </button>
+        <?php else: ?>
         <div class="assignment-item-icon"><i class="bi bi-journal-text"></i></div>
+        <?php endif; ?>
         <div style="flex:1;min-width:0">
           <div class="assignment-item-title"><?= e($asgn['title']) ?></div>
-          <div class="assignment-item-meta">Due <?= formatDate($asgn['deadline']) ?> · <?= $asgn['max_points'] ?> pts<?php if (!empty($asgn['subject_code'])): ?> · <?= e($asgn['subject_code']) ?><?php endif; ?></div>
+          <div class="assignment-item-meta">Due <?= formatDate($asgn['deadline']) ?><?php if (!empty($asgn['subject_code'])): ?> · <?= e($asgn['subject_code']) ?><?php endif; ?></div>
         </div>
-        <?php if (!$isAdmin && $sub): ?>
-        <span class="badge badge-<?= strtolower($sub['status']) ?>"><?= $sub['status'] ?></span>
+        <?php if ($isAdmin): ?>
+        <span class="badge badge-default"><?= (int)$asgn['done_count'] ?>/<?= $classroom['member_count'] ?> done</span>
+        <?php if ($asgn['status'] === 'Draft'): ?><span class="badge badge-pending">Draft</span><?php endif; ?>
+        <button class="btn btn-sm btn-ghost btn-icon" onclick="event.preventDefault();deleteAssignment(<?= $asgn['assignment_id'] ?>)" title="Delete"><i class="bi bi-trash" style="color:var(--clr-danger)"></i></button>
+        <?php elseif ($done): ?>
+        <span class="badge badge-done">Done</span>
         <?php elseif (isPastDeadline($asgn['deadline'])): ?>
         <span class="badge badge-late">Overdue</span>
         <?php else: ?>
-        <span class="badge badge-pending"><?= $asgn['status'] ?></span>
-        <?php endif; ?>
-        <?php if ($isAdmin): ?>
-        <button class="btn btn-sm btn-ghost btn-icon" onclick="event.preventDefault();deleteAssignment(<?= $asgn['assignment_id'] ?>)" title="Delete"><i class="bi bi-trash" style="color:var(--clr-danger)"></i></button>
+        <span class="badge badge-pending">Pending</span>
         <?php endif; ?>
       </a>
       <?php endforeach; ?>
@@ -862,17 +824,39 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
-// Assignment submission
-document.getElementById('submitForm')?.addEventListener('submit', async function(e) {
-  e.preventDefault();
-  const fd = new FormData(this);
-  try {
-    const res = await fetch(`${APP_URL}/classroom.php?id=${CID}`, { method:'POST', body: fd });
-    const data = await res.json();
-    if (data.success) { toast(data.message,'success'); setTimeout(()=>location.reload(),800); }
-    else toast(data.message,'error');
-  } catch(err) { toast('Upload failed.','error'); }
-});
+// To-do: toggle an assignment done/not-done (available to every member)
+async function toggleDone(btn) {
+  const id = parseInt(btn.dataset.id);
+  const makeDone = btn.dataset.done !== '1';
+  const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`, { action:'toggle_done', assignment_id:id, done:makeDone });
+  if (!res.success) { toast(res.message,'error'); return; }
+  toast(res.message,'success');
+
+  if (btn.classList.contains('todo-check')) {
+    // Compact checkbox in the assignment list
+    btn.dataset.done = makeDone ? '1' : '0';
+    btn.classList.toggle('checked', makeDone);
+    btn.title = makeDone ? 'Mark as not done' : 'Mark as done';
+    const badge = btn.closest('.assignment-item')?.querySelector('.badge');
+    if (badge) {
+      badge.className = 'badge badge-' + (makeDone ? 'done' : 'pending');
+      badge.textContent = makeDone ? 'Done' : 'Pending';
+    }
+  } else {
+    // Full button on the assignment detail page
+    btn.dataset.done = makeDone ? '1' : '0';
+    btn.classList.toggle('btn-primary', !makeDone);
+    btn.classList.toggle('btn-outline', makeDone);
+    btn.querySelector('i').className = 'bi ' + (makeDone ? 'bi-arrow-counterclockwise' : 'bi-check2');
+    btn.querySelector('span').textContent = makeDone ? 'Mark as not done' : 'Mark as done';
+    const badge = document.getElementById('myDoneBadge');
+    if (badge) {
+      badge.className = 'badge badge-' + (makeDone ? 'done' : 'pending');
+      badge.textContent = makeDone ? 'Done' : 'Pending';
+    }
+  }
+}
+document.getElementById('toggleDoneBtn')?.addEventListener('click', function(){ toggleDone(this); });
 
 // Assignments
 <?php if ($isAdmin): ?>
@@ -882,38 +866,24 @@ function openCreateAssignment() {
   showModal('New Assignment', `
     <div class="form-group"><label class="form-label">Title *</label><input type="text" id="aTitle" class="form-control" placeholder="Assignment title"></div>
     <div class="form-group"><label class="form-label">Subject</label><select id="aCourse" class="form-control"><option value="">Semester-wide</option>${courseOptions}</select></div>
-    <div class="form-group"><label class="form-label">Description</label><textarea id="aDesc" class="form-control" rows="3" placeholder="Instructions…"></textarea></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-      <div class="form-group"><label class="form-label">Deadline *</label><input type="datetime-local" id="aDead" class="form-control"></div>
-      <div class="form-group"><label class="form-label">Max Points</label><input type="number" id="aPoints" class="form-control" value="100" min="1"></div>
-    </div>
+    <div class="form-group"><label class="form-label">Description</label><textarea id="aDesc" class="form-control" rows="3" placeholder="Details…"></textarea></div>
+    <div class="form-group"><label class="form-label">Deadline *</label><input type="datetime-local" id="aDead" class="form-control"></div>
     <div class="form-group"><label class="form-label">Status</label>
       <select id="aStatus" class="form-control"><option value="Published">Published</option><option value="Draft">Draft</option></select>
     </div>
   `, `<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doCreateA">Create</button>`);
   document.getElementById('aDead').value = new Date(Date.now()+7*86400000).toISOString().slice(0,16);
   document.getElementById('doCreateA').onclick = async () => {
-    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_assignment',semester_id:SELECTED_SEMESTER_ID,course_id:document.getElementById('aCourse').value,title:document.getElementById('aTitle').value,description:document.getElementById('aDesc').value,deadline:document.getElementById('aDead').value,max_points:document.getElementById('aPoints').value,status:document.getElementById('aStatus').value});
+    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'create_assignment',semester_id:SELECTED_SEMESTER_ID,course_id:document.getElementById('aCourse').value,title:document.getElementById('aTitle').value,description:document.getElementById('aDesc').value,deadline:document.getElementById('aDead').value,status:document.getElementById('aStatus').value});
     if(res.success){toast(res.message,'success');hideModal();setTimeout(()=>location.reload(),800);}else toast(res.message,'error');
   };
 }
 
 function deleteAssignment(id) {
-  confirmDelete('This assignment and all submissions will be permanently deleted.', async()=>{
+  confirmDelete('This assignment will be permanently deleted for everyone.', async()=>{
     const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'delete_assignment',id});
     if(res.success){toast(res.message,'success');setTimeout(()=>location.reload(),600);}else toast(res.message,'error');
   });
-}
-
-function openGradeModal(data) {
-  showModal(`Grade: ${data.name}`, `
-    <div class="form-group"><label class="form-label">Score (out of ${escapeHtml(data.max)})</label><input type="number" id="gScore" class="form-control" value="${escapeHtml(data.grade || '')}" min="0" max="${escapeHtml(data.max)}" step="0.5"></div>
-    <div class="form-group"><label class="form-label">Feedback</label><textarea id="gFeedback" class="form-control" rows="3">${escapeHtml(data.feedback || '')}</textarea></div>
-  `, `<button class="btn btn-ghost" onclick="hideModal()">Cancel</button><button class="btn btn-primary" id="doGrade">Save Grade</button>`);
-  document.getElementById('doGrade').onclick = async () => {
-    const res = await ajaxPost(`${APP_URL}/classroom.php?id=${CID}&_ajax=1`,{action:'grade_submission',assignment_id:data.assignment_id,user_id:data.user_id,grade:document.getElementById('gScore').value,feedback:document.getElementById('gFeedback').value});
-    if(res.success){toast(res.message,'success');hideModal();setTimeout(()=>location.reload(),600);}else toast(res.message,'error');
-  };
 }
 
 // Announcements

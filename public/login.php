@@ -109,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="feature-list">
       <?php foreach ([
         ['bi-key-fill',              'Join classrooms instantly with a classroom code'],
-        ['bi-journal-text',          'Submit and track assignments in real time'],
+        ['bi-check2-square',         'Mark assignments done as you finish them'],
         ['bi-megaphone-fill',        'Get instant announcements from admins'],
         ['bi-people-fill',           'View your group assignments per classroom'],
       ] as [$ico, $txt]): ?>
@@ -170,10 +170,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <div class="features-grid">
     <?php foreach ([
       ['bi-key-fill',            '#DBEAFE','#1D4ED8', 'Classroom Codes',      'Join any classroom instantly with a unique code.'],
-      ['bi-journal-text',        '#DCFCE7','#166534', 'Assignments',          'Create, submit, and track assignments with deadlines, file uploads, and grading.'],
+      ['bi-check2-square',       '#DCFCE7','#166534', 'Assignments',          'Track assignments with deadlines and mark each one done — tracking only, no grades or submissions.'],
       ['bi-megaphone-fill',      '#FEF3C7','#92400E', 'Announcements',        'Admins can post pinned or regular announcements visible to all classroom members.'],
       ['bi-people-fill',         '#F3E8FF','#6B21A8', 'Groups',               'Organize members into project groups per classroom and manage them easily.'],
-      ['bi-bar-chart-line-fill', '#FEE2E2','#991B1B', 'Grades',               'Members see their scores and feedback. Admins get a full grade book per classroom.'],
+      ['bi-calendar-week-fill',  '#FEE2E2','#991B1B', 'Class Schedule',       'Keep every subject, faculty, and weekly meeting time for the section in one place.'],
       ['bi-shield-fill',         '#E0F2FE','#0C4A6E', 'Role Management',      'Admins can promote or demote members within the classroom.'],
     ] as [$ico,$bg,$col,$title,$desc]): ?>
     <div class="feat-card">

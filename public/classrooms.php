@@ -99,7 +99,7 @@ ob_start();
     <?php foreach ($classrooms as $c): ?>
     <a href="<?= APP_URL ?>/classroom.php?id=<?= $c['classroom_id'] ?>" class="classroom-card">
       <div class="classroom-card-header" style="background:<?= e($c['color']) ?>;color:<?= e($c['color']) ?>">
-        <?php if ($c['section_code']): ?>
+        <?php if (!empty($c['section_code']) && strcasecmp(trim($c['section_code']), trim($c['name'])) !== 0): ?>
         <div class="classroom-card-code"><?= e($c['section_code']) ?></div>
         <?php endif; ?>
         <div class="classroom-card-name"><?= e($c['name']) ?></div>

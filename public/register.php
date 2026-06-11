@@ -92,11 +92,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <!-- LEFT -->
   <div class="left-panel">
     <h1 class="left-title">Join Your<br>Classroom on<br>ClassHub</h1>
-    <p class="left-desc">Create your account and join classrooms with a code. Access assignments, announcements, and grades in one place.</p>
+    <p class="left-desc">Create your account and join classrooms with a code. Access assignments, announcements, and groups in one place.</p>
     <div class="perk-list">
       <div class="perk"><div class="perk-ico"><i class="bi bi-key-fill"></i></div><div><div class="perk-title">Join with a Code</div><div class="perk-desc">Get a classroom code from your admin and join instantly.</div></div></div>
       <div class="perk"><div class="perk-ico"><i class="bi bi-bell-fill"></i></div><div><div class="perk-title">Stay Updated</div><div class="perk-desc">Get real-time notifications for new assignments and announcements.</div></div></div>
-      <div class="perk"><div class="perk-ico"><i class="bi bi-bar-chart-fill"></i></div><div><div class="perk-title">Track Your Progress</div><div class="perk-desc">Monitor your grades and submission status across all classrooms.</div></div></div>
+      <div class="perk"><div class="perk-ico"><i class="bi bi-check2-square"></i></div><div><div class="perk-title">Track Your Progress</div><div class="perk-desc">Check off assignments as you finish them across all your classrooms.</div></div></div>
     </div>
   </div>
 
