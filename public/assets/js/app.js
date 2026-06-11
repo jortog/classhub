@@ -147,24 +147,3 @@ document.getElementById('sidebarToggle')?.addEventListener('click', () => {
 function copyCode(code) {
   navigator.clipboard.writeText(code).then(() => toast('Join code copied!', 'success'));
 }
-
-/* ── FILE DRAG & DROP ── */
-document.querySelectorAll('.drop-zone').forEach(zone => {
-  const input = zone.querySelector('input[type=file]');
-  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
-  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
-  zone.addEventListener('drop', e => {
-    e.preventDefault();
-    zone.classList.remove('drag-over');
-    if (input && e.dataTransfer.files.length) {
-      input.files = e.dataTransfer.files;
-      zone.querySelector('.drop-label') && (zone.querySelector('.drop-label').textContent = e.dataTransfer.files[0].name);
-    }
-  });
-  zone.addEventListener('click', () => input?.click());
-  input?.addEventListener('change', () => {
-    if (input.files[0]) {
-      zone.querySelector('.drop-label') && (zone.querySelector('.drop-label').textContent = input.files[0].name);
-    }
-  });
-});

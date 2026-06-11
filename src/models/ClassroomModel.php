@@ -1,35 +1,17 @@
 <?php
-// ============================================================
-// src/models/ClassroomModel.php - ClassHub v2
-// ============================================================
-
 class ClassroomModel {
 
     private static function classroomSelectFields(): string {
         return '
-            c.*,
-            c.section_code AS subject_code,
-            NULL AS schedule,
-            NULL AS room,
-            (SELECT term_name FROM classroom_semesters
-             WHERE classroom_id=c.classroom_id AND is_current=1
-             ORDER BY term_order LIMIT 1) AS current_semester,
-            (SELECT semester_id FROM classroom_semesters
-             WHERE classroom_id=c.classroom_id AND is_current=1
-             ORDER BY term_order LIMIT 1) AS current_semester_id,
-            (SELECT COUNT(*) FROM classroom_courses cc
-             JOIN classroom_semesters cs ON cs.semester_id=cc.semester_id
-             WHERE cs.classroom_id=c.classroom_id) AS course_count
+            c.*
         ';
     }
 
-    /** All classrooms/sections the user belongs to */
     public static function getForUser(int $userId): array {
         $stmt = db()->prepare('
             SELECT ' . self::classroomSelectFields() . ',
                    cm.role AS my_role,
-                   (SELECT COUNT(*) FROM classroom_members WHERE classroom_id=c.classroom_id) AS member_count,
-                   (SELECT COUNT(*) FROM assignments WHERE classroom_id=c.classroom_id AND status="Published") AS assignment_count
+                   (SELECT COUNT(*) FROM classroom_members WHERE classroom_id=c.classroom_id) AS member_count
             FROM classrooms c
             JOIN classroom_members cm ON cm.classroom_id=c.classroom_id AND cm.user_id=?
             WHERE c.is_active=1
@@ -39,13 +21,11 @@ class ClassroomModel {
         return $stmt->fetchAll();
     }
 
-    /** Get one classroom/section (with user's role) */
     public static function getById(int $classroomId, int $userId = 0): array|false {
         $stmt = db()->prepare('
             SELECT ' . self::classroomSelectFields() . ',
                    COALESCE(cm.role, NULL) AS my_role,
-                   (SELECT COUNT(*) FROM classroom_members WHERE classroom_id=c.classroom_id) AS member_count,
-                   (SELECT COUNT(*) FROM assignments WHERE classroom_id=c.classroom_id AND status="Published") AS assignment_count
+                   (SELECT COUNT(*) FROM classroom_members WHERE classroom_id=c.classroom_id) AS member_count
             FROM classrooms c
             LEFT JOIN classroom_members cm ON cm.classroom_id=c.classroom_id AND cm.user_id=?
             WHERE c.classroom_id=?
@@ -54,21 +34,18 @@ class ClassroomModel {
         return $stmt->fetch();
     }
 
-    /** Get classroom by section join code */
     public static function getByCode(string $code): array|false {
         $stmt = db()->prepare('SELECT * FROM classrooms WHERE code=? AND is_active=1 LIMIT 1');
         $stmt->execute([strtoupper(trim($code))]);
         return $stmt->fetch();
     }
 
-    /** Check if user is a member */
     public static function isMember(int $classroomId, int $userId): bool {
         $stmt = db()->prepare('SELECT 1 FROM classroom_members WHERE classroom_id=? AND user_id=?');
         $stmt->execute([$classroomId, $userId]);
         return (bool)$stmt->fetch();
     }
 
-    /** Get user's role in classroom */
     public static function getUserRole(int $classroomId, int $userId): string {
         $stmt = db()->prepare('SELECT role FROM classroom_members WHERE classroom_id=? AND user_id=?');
         $stmt->execute([$classroomId, $userId]);
@@ -76,7 +53,6 @@ class ClassroomModel {
         return $row ? $row['role'] : '';
     }
 
-    /** Create a section classroom, auto-add creator as Admin, and add 1st/2nd semester containers. */
     public static function create(array $data): int {
         do {
             $code = generateClassCode();
@@ -121,7 +97,6 @@ class ClassroomModel {
         return $id;
     }
 
-    /** Update classroom/section details */
     public static function update(int $id, array $data): bool {
         $fields = []; $params = [];
         foreach (['name','description','section_code','program_code','year_level','block','color','is_active'] as $f) {
@@ -138,12 +113,10 @@ class ClassroomModel {
         return db()->prepare('UPDATE classrooms SET '.implode(',',$fields).' WHERE classroom_id=?')->execute($params);
     }
 
-    /** Delete (soft) */
     public static function delete(int $id): bool {
         return db()->prepare('UPDATE classrooms SET is_active=0 WHERE classroom_id=?')->execute([$id]);
     }
 
-    /** Join a section classroom with code */
     public static function join(int $classroomId, int $userId): bool {
         try {
             db()->prepare('INSERT IGNORE INTO classroom_members (classroom_id,user_id,role) VALUES (?,?,"Member")')
@@ -152,16 +125,14 @@ class ClassroomModel {
         } catch (Exception) { return false; }
     }
 
-    /** Leave a classroom */
     public static function leave(int $classroomId, int $userId): bool {
         return db()->prepare('DELETE FROM classroom_members WHERE classroom_id=? AND user_id=?')
                    ->execute([$classroomId, $userId]);
     }
 
-    /** Get all members of a classroom */
     public static function getMembers(int $classroomId): array {
         $stmt = db()->prepare('
-            SELECT u.user_id, u.first_name, u.last_name, u.email, u.avatar, cm.role, cm.joined_at
+            SELECT u.user_id, u.first_name, u.last_name, u.email, cm.role, cm.joined_at
             FROM classroom_members cm
             JOIN users u ON u.user_id=cm.user_id
             WHERE cm.classroom_id=?
@@ -171,13 +142,9 @@ class ClassroomModel {
         return $stmt->fetchAll();
     }
 
-    /** Get semesters for a section classroom */
     public static function getSemesters(int $classroomId): array {
         $stmt = db()->prepare('
-            SELECT cs.*,
-                   (SELECT COUNT(*) FROM classroom_courses WHERE semester_id=cs.semester_id) AS course_count,
-                   (SELECT COUNT(*) FROM groups WHERE semester_id=cs.semester_id) AS group_count,
-                   (SELECT COUNT(*) FROM assignments WHERE semester_id=cs.semester_id AND status="Published") AS assignment_count
+            SELECT cs.*
             FROM classroom_semesters cs
             WHERE cs.classroom_id=?
             ORDER BY cs.term_order
@@ -186,14 +153,12 @@ class ClassroomModel {
         return $stmt->fetchAll();
     }
 
-    /** Get one semester and confirm it belongs to the classroom */
     public static function getSemester(int $classroomId, int $semesterId): array|false {
         $stmt = db()->prepare('SELECT * FROM classroom_semesters WHERE classroom_id=? AND semester_id=? LIMIT 1');
         $stmt->execute([$classroomId, $semesterId]);
         return $stmt->fetch();
     }
 
-    /** Get the current/default semester for a classroom */
     public static function getCurrentSemester(int $classroomId): array|false {
         $stmt = db()->prepare('
             SELECT * FROM classroom_semesters
@@ -205,7 +170,6 @@ class ClassroomModel {
         return $stmt->fetch();
     }
 
-    /** Get courses/subjects for one semester */
     public static function getCoursesForSemester(int $semesterId): array {
         $stmt = db()->prepare('
             SELECT *
@@ -217,7 +181,6 @@ class ClassroomModel {
         return $stmt->fetchAll();
     }
 
-    /** Add a course/subject to a semester. Returns new course_id (0 on duplicate). */
     public static function addCourse(int $semesterId, array $data): int {
         try {
             $stmt = db()->prepare('
@@ -232,16 +195,14 @@ class ClassroomModel {
             ]);
             return (int)db()->lastInsertId();
         } catch (PDOException) {
-            return 0; // duplicate subject_code in this semester
+            return 0;
         }
     }
 
-    /** Delete a course (cascades its schedules; nulls assignment/announcement links) */
     public static function deleteCourse(int $courseId): bool {
         return db()->prepare('DELETE FROM classroom_courses WHERE course_id=?')->execute([$courseId]);
     }
 
-    /** Class meeting times for a semester, joined with their course info */
     public static function getSchedulesForSemester(int $semesterId): array {
         $stmt = db()->prepare('
             SELECT sch.schedule_id, sch.course_id, sch.day_of_week, sch.start_time, sch.end_time,
@@ -255,7 +216,6 @@ class ClassroomModel {
         return $stmt->fetchAll();
     }
 
-    /** Add a meeting time to a course */
     public static function addSchedule(int $courseId, string $day, string $start, ?string $end): int {
         $stmt = db()->prepare('
             INSERT INTO course_schedules (course_id, day_of_week, start_time, end_time)
@@ -265,12 +225,10 @@ class ClassroomModel {
         return (int)db()->lastInsertId();
     }
 
-    /** Delete a meeting time */
     public static function deleteSchedule(int $scheduleId): bool {
         return db()->prepare('DELETE FROM course_schedules WHERE schedule_id=?')->execute([$scheduleId]);
     }
 
-    /** Verify a schedule row belongs to a classroom */
     public static function scheduleBelongsToClassroom(int $scheduleId, int $classroomId): bool {
         $stmt = db()->prepare('
             SELECT 1
@@ -283,7 +241,6 @@ class ClassroomModel {
         return (bool)$stmt->fetch();
     }
 
-    /** Verify a course belongs to a classroom and optionally to a semester */
     public static function courseBelongsToClassroom(int $courseId, int $classroomId, int $semesterId = 0): bool {
         $sql = '
             SELECT 1
@@ -301,13 +258,11 @@ class ClassroomModel {
         return (bool)$stmt->fetch();
     }
 
-    /** Promote/demote member */
     public static function setRole(int $classroomId, int $userId, string $role): bool {
         return db()->prepare('UPDATE classroom_members SET role=? WHERE classroom_id=? AND user_id=?')
                    ->execute([$role, $classroomId, $userId]);
     }
 
-    /** Regenerate join code */
     public static function regenerateCode(int $classroomId): string {
         do {
             $code = generateClassCode();
@@ -318,7 +273,6 @@ class ClassroomModel {
         return $code;
     }
 
-    /** Kick a member */
     public static function removeMember(int $classroomId, int $userId): bool {
         return db()->prepare('DELETE FROM classroom_members WHERE classroom_id=? AND user_id=?')
                    ->execute([$classroomId, $userId]);

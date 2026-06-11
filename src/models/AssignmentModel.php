@@ -1,11 +1,4 @@
 <?php
-// ============================================================
-// src/models/AssignmentModel.php - ClassHub v2
-// Assignments behave like a shared to-do list. Each member can
-// mark an assignment done or not done — there is no grading and
-// no file submission.
-// ============================================================
-
 class AssignmentModel {
 
     private static function selectFields(): string {
@@ -113,19 +106,6 @@ class AssignmentModel {
         $stmt = db()->prepare('SELECT 1 FROM assignment_completions WHERE assignment_id=? AND user_id=?');
         $stmt->execute([$assignmentId, $userId]);
         return (bool)$stmt->fetch();
-    }
-
-    /** Members who have marked the assignment done (with names/avatars). */
-    public static function getCompletions(int $assignmentId): array {
-        $stmt = db()->prepare('
-            SELECT ac.user_id, ac.completed_at, u.first_name, u.last_name, u.avatar
-            FROM assignment_completions ac
-            JOIN users u ON u.user_id=ac.user_id
-            WHERE ac.assignment_id=?
-            ORDER BY ac.completed_at ASC
-        ');
-        $stmt->execute([$assignmentId]);
-        return $stmt->fetchAll();
     }
 
     /** Set of user_ids who have completed the assignment. */

@@ -1,14 +1,5 @@
 <?php
-// ============================================================
-// classroom.php — Single Classroom View (Assignments, Announcements, Groups, Members)
-// ============================================================
-require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
-require_once __DIR__ . '/../src/models/UserModel.php';
-require_once __DIR__ . '/../src/models/ClassroomModel.php';
-require_once __DIR__ . '/../src/models/AssignmentModel.php';
-require_once __DIR__ . '/../src/models/AnnouncementModel.php';
-require_once __DIR__ . '/../src/models/GroupModel.php';
 AuthMiddleware::requireAuth();
 
 $userId      = currentUserId();
@@ -686,9 +677,7 @@ ob_start();
         <tr>
           <td>
             <div style="display:flex;align-items:center;gap:10px">
-              <div class="user-avatar" style="width:30px;height:30px;font-size:11px">
-                <?php if (!empty($m['avatar'])): ?><img src="<?= APP_URL ?>/assets/uploads/avatars/<?= e($m['avatar']) ?>" alt=""><?php else: ?><?= e(getInitials($m['first_name'],$m['last_name'])) ?><?php endif; ?>
-              </div>
+              <div class="user-avatar" style="width:30px;height:30px;font-size:11px"><?= e(getInitials($m['first_name'],$m['last_name'])) ?></div>
               <?= e($m['first_name'].' '.$m['last_name']) ?>
               <?php if ($m['user_id']===$userId): ?><span style="font-size:11px;color:var(--clr-muted)">(you)</span><?php endif; ?>
             </div>

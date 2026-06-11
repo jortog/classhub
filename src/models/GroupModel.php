@@ -1,8 +1,4 @@
 <?php
-// ============================================================
-// src/models/GroupModel.php - ClassHub v2
-// ============================================================
-
 class GroupModel {
 
     public static function getByClassroom(int $classroomId, int $semesterId = 0): array {
@@ -45,7 +41,7 @@ class GroupModel {
 
     public static function getMembers(int $groupId): array {
         $stmt = db()->prepare('
-            SELECT u.user_id, u.first_name, u.last_name, u.avatar
+            SELECT u.user_id, u.first_name, u.last_name
             FROM group_members gm
             JOIN users u ON u.user_id=gm.user_id
             WHERE gm.group_id=?

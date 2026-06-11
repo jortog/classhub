@@ -1,8 +1,4 @@
 <?php
-// ============================================================
-// src/helpers/functions.php — ClassHub v2
-// ============================================================
-
 function e(mixed $v): string {
     return htmlspecialchars((string)$v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
@@ -17,19 +13,6 @@ function isLoggedIn(): bool {
 
 function currentUserId(): int {
     return (int)($_SESSION['user_id'] ?? 0);
-}
-
-function userRole(): string {
-    return $_SESSION['role'] ?? 'Member';
-}
-
-// Per-classroom role helpers — called with classroom context
-function isClassroomAdmin(int $classroomId): bool {
-    if (!isLoggedIn()) return false;
-    $stmt = db()->prepare('SELECT role FROM classroom_members WHERE classroom_id=? AND user_id=?');
-    $stmt->execute([$classroomId, currentUserId()]);
-    $row = $stmt->fetch();
-    return $row && $row['role'] === 'Admin';
 }
 
 function csrfToken(): string {
@@ -97,17 +80,6 @@ function getInitials(string $first, string $last): string {
     return strtoupper(mb_substr($first,0,1).mb_substr($last,0,1));
 }
 
-function statusBadgeClass(string $status): string {
-    return match(strtolower($status)) {
-        'submitted'  => 'badge-submitted',
-        'late'       => 'badge-late',
-        'graded'     => 'badge-graded',
-        'returned'   => 'badge-returned',
-        'pending'    => 'badge-pending',
-        default      => 'badge-default',
-    };
-}
-
 function generateClassCode(int $len = 7): string {
     $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     $code = '';
@@ -115,14 +87,4 @@ function generateClassCode(int $len = 7): string {
         $code .= $chars[random_int(0, strlen($chars)-1)];
     }
     return $code;
-}
-
-function handleFileUpload(array $file, string $dir, array $exts, int $maxSize = 10485760): string|false {
-    if ($file['error'] !== UPLOAD_ERR_OK) return false;
-    if ($file['size'] > $maxSize) return false;
-    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-    if (!in_array($ext, $exts, true)) return false;
-    if (!is_dir($dir)) mkdir($dir, 0755, true);
-    $filename = bin2hex(random_bytes(16)) . '.' . $ext;
-    return move_uploaded_file($file['tmp_name'], $dir.$filename) ? $filename : false;
 }

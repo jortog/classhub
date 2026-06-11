@@ -1,8 +1,4 @@
 <?php
-// ============================================================
-// src/models/UserModel.php — ClassHub v2
-// ============================================================
-
 class UserModel {
 
     public static function findByEmail(string $email): array|false {
@@ -30,7 +26,7 @@ class UserModel {
 
     public static function update(int $id, array $data): bool {
         $fields = []; $params = [];
-        foreach (['first_name','last_name','email','avatar','bio','phone'] as $f) {
+        foreach (['first_name','last_name','email'] as $f) {
             if (isset($data[$f])) { $fields[] = "$f=?"; $params[] = $data[$f]; }
         }
         if (empty($fields)) return false;
@@ -62,7 +58,6 @@ class UserModel {
         $_SESSION['last_name']  = $user['last_name'];
         $_SESSION['full_name']  = $user['first_name'].' '.$user['last_name'];
         $_SESSION['email']      = $user['email'];
-        $_SESSION['user_avatar']= $user['avatar'] ?? null;
         $_SESSION['last_regen'] = time();
     }
 

@@ -1,8 +1,5 @@
--- ============================================================
--- ClassHub v2 - Classroom Management System
--- Section-based schema: students join one section classroom and
--- access all semester courses inside it.
--- ============================================================
+-- ClassHub schema. One classroom represents one student section, with
+-- semester-scoped courses, schedules, assignments, announcements, and groups.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 SET time_zone = "+00:00";
@@ -18,9 +15,6 @@ CREATE TABLE IF NOT EXISTS `users` (
   `last_name`  VARCHAR(60)  NOT NULL,
   `email`      VARCHAR(120) NOT NULL UNIQUE,
   `password`   VARCHAR(255) NOT NULL,
-  `avatar`     VARCHAR(255) NULL DEFAULT NULL,
-  `bio`        TEXT         NULL DEFAULT NULL,
-  `phone`      VARCHAR(30)  NULL DEFAULT NULL,
   `is_active`  TINYINT(1)   NOT NULL DEFAULT 1,
   `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -28,10 +22,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   KEY `idx_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: classrooms
--- One classroom is one real student section/block, not one subject.
--- ============================================================
+-- Classroom sections.
 CREATE TABLE IF NOT EXISTS `classrooms` (
   `classroom_id`  INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `name`          VARCHAR(120) NOT NULL,
@@ -54,11 +45,7 @@ CREATE TABLE IF NOT EXISTS `classrooms` (
     FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: classroom_semesters
--- A section has separate 1st/2nd semester containers because
--- subjects, schedules, groups, and work can differ per semester.
--- ============================================================
+-- Semester containers for a section.
 CREATE TABLE IF NOT EXISTS `classroom_semesters` (
   `semester_id`   INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `classroom_id`  INT UNSIGNED NOT NULL,
@@ -73,17 +60,12 @@ CREATE TABLE IF NOT EXISTS `classroom_semesters` (
     FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`classroom_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: classroom_courses
--- These are the subjects/course offerings inside a section semester.
--- Students get access to all rows here by joining the section classroom.
--- ============================================================
+-- Subject/course offerings inside a semester.
 CREATE TABLE IF NOT EXISTS `classroom_courses` (
   `course_id`    INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `semester_id`  INT UNSIGNED NOT NULL,
   `subject_code` VARCHAR(30)  NOT NULL,
   `description`  VARCHAR(200) NOT NULL,
-  `schedule`     VARCHAR(255) NULL DEFAULT NULL,
   `faculty`      VARCHAR(120) NULL DEFAULT NULL,
   `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`course_id`),
@@ -93,12 +75,7 @@ CREATE TABLE IF NOT EXISTS `classroom_courses` (
     FOREIGN KEY (`semester_id`) REFERENCES `classroom_semesters` (`semester_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: course_schedules
--- Individual class meeting times. Each row points at one course
--- offering and represents one day + time block, so admins can add
--- and remove meeting times independently of the course record.
--- ============================================================
+-- Individual course meeting times.
 CREATE TABLE IF NOT EXISTS `course_schedules` (
   `schedule_id`  INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `course_id`    INT UNSIGNED NOT NULL,
@@ -112,12 +89,7 @@ CREATE TABLE IF NOT EXISTS `course_schedules` (
     FOREIGN KEY (`course_id`) REFERENCES `classroom_courses` (`course_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: classroom_members
--- Membership is section-level. One join grants access to all semester
--- courses, assignments, announcements, groups, and grades in the section.
--- role: Admin = full control, Member = view/submit only
--- ============================================================
+-- Section membership. Admins manage classroom operations; members do their own work.
 CREATE TABLE IF NOT EXISTS `classroom_members` (
   `member_id`    INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `classroom_id` INT UNSIGNED NOT NULL,
@@ -133,12 +105,7 @@ CREATE TABLE IF NOT EXISTS `classroom_members` (
     FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: assignments
--- Assignments are shared to-do items for a section classroom, and can
--- optionally be scoped to a semester and subject/course offering. Each
--- member tracks their own done/not-done state; there is no grading.
--- ============================================================
+-- Assignments are shared to-do items. Members track their own done state.
 CREATE TABLE IF NOT EXISTS `assignments` (
   `assignment_id` INT UNSIGNED  NOT NULL AUTO_INCREMENT,
   `classroom_id`  INT UNSIGNED  NOT NULL,
@@ -165,11 +132,7 @@ CREATE TABLE IF NOT EXISTS `assignments` (
     FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: assignment_completions
--- One row per member who has marked an assignment as done. The absence
--- of a row means the assignment is still on that member's to-do list.
--- ============================================================
+-- One row per member who marked an assignment done.
 CREATE TABLE IF NOT EXISTS `assignment_completions` (
   `completion_id`   INT UNSIGNED  NOT NULL AUTO_INCREMENT,
   `assignment_id`   INT UNSIGNED  NOT NULL,
@@ -184,14 +147,11 @@ CREATE TABLE IF NOT EXISTS `assignment_completions` (
     FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: announcements
--- ============================================================
+-- Classroom announcements.
 CREATE TABLE IF NOT EXISTS `announcements` (
   `announcement_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `classroom_id`    INT UNSIGNED NOT NULL,
   `semester_id`     INT UNSIGNED NULL DEFAULT NULL,
-  `course_id`       INT UNSIGNED NULL DEFAULT NULL,
   `title`           VARCHAR(200) NOT NULL,
   `content`         TEXT         NOT NULL,
   `posted_by`       INT UNSIGNED NOT NULL,
@@ -200,20 +160,15 @@ CREATE TABLE IF NOT EXISTS `announcements` (
   PRIMARY KEY (`announcement_id`),
   KEY `idx_classroom` (`classroom_id`),
   KEY `idx_semester` (`semester_id`),
-  KEY `idx_course` (`course_id`),
   CONSTRAINT `fk_announcement_classroom`
     FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`classroom_id`) ON DELETE CASCADE,
   CONSTRAINT `fk_announcement_semester`
     FOREIGN KEY (`semester_id`) REFERENCES `classroom_semesters` (`semester_id`) ON DELETE SET NULL,
-  CONSTRAINT `fk_announcement_course`
-    FOREIGN KEY (`course_id`) REFERENCES `classroom_courses` (`course_id`) ON DELETE SET NULL,
   CONSTRAINT `fk_announcement_poster`
     FOREIGN KEY (`posted_by`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: groups
--- ============================================================
+-- Classroom groups.
 CREATE TABLE IF NOT EXISTS `groups` (
   `group_id`    INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `classroom_id` INT UNSIGNED NOT NULL,
@@ -237,9 +192,7 @@ CREATE TABLE IF NOT EXISTS `groups` (
     FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- TABLE: group_members
--- ============================================================
+-- Group membership.
 CREATE TABLE IF NOT EXISTS `group_members` (
   `group_member_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `group_id`        INT UNSIGNED NOT NULL,
@@ -275,14 +228,14 @@ INSERT INTO `classroom_semesters` (`classroom_id`, `term_order`, `term_name`, `i
 (1, 2, '2nd Semester', 1);
 
 -- Real 2nd semester schedule from the provided BSCS 3-1 sample.
-INSERT INTO `classroom_courses` (`semester_id`, `subject_code`, `description`, `schedule`, `faculty`) VALUES
-(2, 'COMP 016', 'Web Development', '1 - BSCS 3-1 - M/TH 04:30PM-07:30PM/03:00PM-05:00PM', 'ESPARRAGO, YUZEF EZECKIEL'),
-(2, 'COMP 020', 'Information Assurance and Security', '1 - BSCS 3-1 - T/F 10:30AM-01:30PM/01:30PM-03:30PM', 'MANDIGMA, JONNIFER'),
-(2, 'COMP 021', 'Software Engineering 1', '1 - BSCS 3-1 - T/S 01:30PM-04:30PM/01:30PM-03:30PM', 'SAGUM, JANELLE KYRA'),
-(2, 'COMP 035', 'Data Mining', '1 - BSCS 3-1 - S/S 07:30AM-10:30AM/10:30AM-12:30PM', NULL),
-(2, 'COSC 304', 'Introduction to Artificial Intelligence', '1 - BSCS 3-1 - M/TH 10:30AM-01:30PM/10:30AM-12:30PM', 'SAGUM, RIA'),
-(2, 'COSC 305', 'CS Thesis Writing 1', '1 - BSCS 3-1 - T/F 06:00PM-09:00PM/06:00PM-08:00PM', 'FABREGAS, ALETA'),
-(2, 'GEED 006', 'Art Appreciation/Pagpapahalaga sa Sining', '1 - BSCS 3-1 - TH 06:00PM-09:00PM', 'CIELO, GERALD CARL');
+INSERT INTO `classroom_courses` (`semester_id`, `subject_code`, `description`, `faculty`) VALUES
+(2, 'COMP 016', 'Web Development', 'ESPARRAGO, YUZEF EZECKIEL'),
+(2, 'COMP 020', 'Information Assurance and Security', 'MANDIGMA, JONNIFER'),
+(2, 'COMP 021', 'Software Engineering 1', 'SAGUM, JANELLE KYRA'),
+(2, 'COMP 035', 'Data Mining', NULL),
+(2, 'COSC 304', 'Introduction to Artificial Intelligence', 'SAGUM, RIA'),
+(2, 'COSC 305', 'CS Thesis Writing 1', 'FABREGAS, ALETA'),
+(2, 'GEED 006', 'Art Appreciation/Pagpapahalaga sa Sining', 'CIELO, GERALD CARL');
 
 -- Per-course meeting times (one row per day/time block). Course ids 1-7
 -- correspond to the 2nd-semester courses inserted just above.
@@ -315,10 +268,10 @@ INSERT INTO `assignments` (`classroom_id`, `semester_id`, `course_id`, `title`, 
 (1, 2, 5, 'AI Search Algorithm Report', 'Implement and compare BFS and DFS search algorithms.', DATE_ADD(NOW(), INTERVAL 3 DAY), 'Published', 1);
 
 -- Demo announcements.
-INSERT INTO `announcements` (`classroom_id`, `semester_id`, `course_id`, `title`, `content`, `posted_by`) VALUES
-(1, 2, NULL, 'Welcome to BSCS 3-1 - 2nd Semester', 'This section classroom contains all 2nd semester subjects. You only need this one join code for the whole section.', 1),
-(1, 2, 1, 'Web Development Activities', 'Web Development activities and deadlines will be posted here under the same BSCS 3-1 classroom.', 1),
-(1, 2, 5, 'AI Project Groups', 'Project groups for this semester will be managed in the Groups tab.', 1);
+INSERT INTO `announcements` (`classroom_id`, `semester_id`, `title`, `content`, `posted_by`) VALUES
+(1, 2, 'Welcome to BSCS 3-1 - 2nd Semester', 'This section classroom contains all 2nd semester subjects. You only need this one join code for the whole section.', 1),
+(1, 2, 'Web Development Activities', 'Web Development activities and deadlines will be posted here under the same BSCS 3-1 classroom.', 1),
+(1, 2, 'AI Project Groups', 'Project groups for this semester will be managed in the Groups tab.', 1);
 
 -- Demo completions (members who ticked an assignment off their to-do list).
 INSERT INTO `assignment_completions` (`assignment_id`, `user_id`) VALUES

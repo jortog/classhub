@@ -22,7 +22,7 @@ DirectoryIndex public/index.php
     RewriteRule ^(\.git|config|database|scripts|src)(/|$) - [F,L]
 
     # Backward-compatible routing: /login.php -> /public/login.php,
-    # /assets/app.css -> /public/assets/app.css, /api/search.php -> /public/api/search.php.
+    # /assets/app.css -> /public/assets/app.css, /api/upcoming.php -> /public/api/upcoming.php.
     RewriteRule ^$ public/index.php [L]
     RewriteCond %{REQUEST_URI} !/public/
     RewriteCond %{REQUEST_FILENAME} !-f

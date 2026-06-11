@@ -1,15 +1,9 @@
 <?php
-require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
-require_once __DIR__ . '/../src/models/UserModel.php';
-require_once __DIR__ . '/../src/models/ClassroomModel.php';
-require_once __DIR__ . '/../src/models/AssignmentModel.php';
-require_once __DIR__ . '/../src/models/AnnouncementModel.php';
 AuthMiddleware::requireAuth();
 
 $userId     = currentUserId();
 $classrooms = ClassroomModel::getForUser($userId);
-$upcoming   = AssignmentModel::getUpcoming($userId, 5);
 $recent     = AnnouncementModel::getRecent($userId, 4);
 
 // Assignment tracking stats across all the member's classrooms.
@@ -80,8 +74,6 @@ ob_start();
             <div class="classroom-card-code"><?= e($c['section_code']) ?></div>
             <?php endif; ?>
             <div class="classroom-card-name"><?= e($c['name']) ?></div>
-          </div>
-          <div class="classroom-card-body">
           </div>
           <div class="classroom-footer">
             <span class="classroom-role-badge <?= $c['my_role']==='Admin' ? 'role-admin' : 'role-member' ?>"><?= $c['my_role'] ?></span>

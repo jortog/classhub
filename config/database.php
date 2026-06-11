@@ -1,8 +1,4 @@
 <?php
-// ============================================================
-// config/database.php — ClassHub v2
-// ============================================================
-
 define('DB_HOST',    getenv('DB_HOST') ?: 'localhost');
 define('DB_NAME',    getenv('DB_NAME') ?: 'classhub');
 define('DB_USER',    getenv('DB_USER') ?: 'root');
@@ -15,13 +11,6 @@ define('APP_VERSION', '2.0.0');
 
 define('BASE_PATH',   dirname(__DIR__));
 define('PUBLIC_PATH', BASE_PATH . '/public');
-
-define('UPLOAD_DIR',         PUBLIC_PATH . '/assets/uploads/');
-define('UPLOAD_ASSIGNMENTS', UPLOAD_DIR . 'assignments/');
-define('UPLOAD_AVATARS',     UPLOAD_DIR . 'avatars/');
-define('UPLOAD_MAX_SIZE',    10 * 1024 * 1024);
-define('ALLOWED_EXTENSIONS', ['pdf','doc','docx','zip','rar','png','jpg','jpeg','jfif','webp','txt','pptx','xlsx']);
-define('AVATAR_EXTENSIONS',  ['jpg','jpeg','jfif','png','webp']);
 
 define('SESSION_LIFETIME', 3600);
 

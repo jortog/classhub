@@ -1,8 +1,4 @@
 <?php
-// ============================================================
-// src/models/AnnouncementModel.php - ClassHub v2
-// ============================================================
-
 class AnnouncementModel {
 
     public static function getForClassroom(int $classroomId, int $semesterId = 0): array {
@@ -14,11 +10,9 @@ class AnnouncementModel {
         }
 
         $stmt = db()->prepare('
-            SELECT a.*, u.first_name, u.last_name, u.avatar,
-                   cc.subject_code, cc.description AS course_name, cs.term_name
+            SELECT a.*, u.first_name, u.last_name, cs.term_name
             FROM announcements a
             JOIN users u ON u.user_id=a.posted_by
-            LEFT JOIN classroom_courses cc ON cc.course_id=a.course_id
             LEFT JOIN classroom_semesters cs ON cs.semester_id=a.semester_id
             WHERE ' . implode(' AND ', $where) . '
             ORDER BY a.created_at DESC
@@ -29,9 +23,8 @@ class AnnouncementModel {
 
     public static function getById(int $id): array|false {
         $stmt = db()->prepare('
-            SELECT a.*, cc.subject_code, cc.description AS course_name, cs.term_name
+            SELECT a.*, cs.term_name
             FROM announcements a
-            LEFT JOIN classroom_courses cc ON cc.course_id=a.course_id
             LEFT JOIN classroom_semesters cs ON cs.semester_id=a.semester_id
             WHERE a.announcement_id=?
         ');
@@ -41,13 +34,12 @@ class AnnouncementModel {
 
     public static function create(array $data): int {
         $stmt = db()->prepare('
-            INSERT INTO announcements (classroom_id,semester_id,course_id,title,content,posted_by)
-            VALUES (?,?,?,?,?,?)
+            INSERT INTO announcements (classroom_id,semester_id,title,content,posted_by)
+            VALUES (?,?,?,?,?)
         ');
         $stmt->execute([
             $data['classroom_id'],
             $data['semester_id'] ?? null,
-            $data['course_id'] ?? null,
             $data['title'],
             $data['content'],
             $data['posted_by'],
@@ -57,7 +49,7 @@ class AnnouncementModel {
 
     public static function update(int $id, array $data): bool {
         $fields = []; $params = [];
-        foreach (['semester_id','course_id','title','content'] as $f) {
+        foreach (['semester_id','title','content'] as $f) {
             if (array_key_exists($f, $data)) {
                 $fields[] = "$f=?";
                 $params[] = $data[$f] === '' ? null : $data[$f];
@@ -74,12 +66,10 @@ class AnnouncementModel {
 
     public static function getRecent(int $userId, int $limit = 5): array {
         $stmt = db()->prepare('
-            SELECT a.*, c.name AS classroom_name, c.color,
-                   cc.subject_code, cc.description AS course_name, cs.term_name
+            SELECT a.*, c.name AS classroom_name, c.color, cs.term_name
             FROM announcements a
             JOIN classrooms c ON c.classroom_id=a.classroom_id
             JOIN classroom_members cm ON cm.classroom_id=a.classroom_id AND cm.user_id=?
-            LEFT JOIN classroom_courses cc ON cc.course_id=a.course_id
             LEFT JOIN classroom_semesters cs ON cs.semester_id=a.semester_id
             ORDER BY a.created_at DESC
             LIMIT ?

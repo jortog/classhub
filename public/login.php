@@ -1,7 +1,5 @@
 <?php
-require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
-require_once __DIR__ . '/../src/models/UserModel.php';
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
@@ -110,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php foreach ([
         ['bi-key-fill',              'Join classrooms instantly with a classroom code'],
         ['bi-check2-square',         'Mark assignments done as you finish them'],
-        ['bi-megaphone-fill',        'Get instant announcements from admins'],
+        ['bi-megaphone-fill',        'Read classroom announcements from admins'],
         ['bi-people-fill',           'View your group assignments per classroom'],
       ] as [$ico, $txt]): ?>
       <div class="feature-item">

@@ -1,104 +1,97 @@
-# ClassHub v2 - Classroom Management System
+# ClassHub
 
-ClassHub v2 is a PHP/MySQL classroom management app with classroom spaces, assignments, announcements, groups, schedules, and profile settings. Assignments are tracking-only: each member simply marks one done or pending — there is no grading or file submission.
+ClassHub is a PHP/MySQL classroom management app for section-based classrooms. Students join one classroom with a code, then access that section's semesters, subjects, schedules, assignments, announcements, groups, and profile settings.
 
-## Stack
+Assignments are tracking-only: members mark their own work done or pending. There are no grades, submissions, notifications, or file uploads.
 
-PHP 8.1+, MySQL 8.0+, HTML5, CSS3, JavaScript/AJAX
+## Requirements
 
-## Quick Setup
+- XAMPP with Apache, PHP 8.1+, and MySQL/MariaDB
+- A browser
 
-### 1. Requirements
+## Run With XAMPP
 
-- PHP 8.1+
-- MySQL 8.0+
-- Apache or Nginx
-- XAMPP, Laragon, or a native LAMP/WAMP stack
+1. Copy or keep the project at:
 
-### 2. Database
+   ```text
+   C:\xampp\htdocs\classhub
+   ```
 
-Run the schema in MySQL or phpMyAdmin:
+2. Start XAMPP Control Panel.
 
-```sql
-SOURCE /path/to/classhub/database/schema.sql
+3. Start `Apache` and `MySQL`.
+
+4. Open phpMyAdmin:
+
+   ```text
+   http://localhost/phpmyadmin
+   ```
+
+5. Import the database:
+
+   - Open the `Import` tab.
+   - Choose `database/schema.sql`.
+   - Click `Import`.
+
+   The SQL file creates the `classhub` database and inserts demo data.
+
+6. Confirm the default local settings in `config/database.php`:
+
+   ```php
+   define('DB_HOST', 'localhost');
+   define('DB_NAME', 'classhub');
+   define('DB_USER', 'root');
+   define('DB_PASS', '');
+   define('APP_URL', 'http://localhost/classhub');
+   ```
+
+7. Open the app:
+
+   ```text
+   http://localhost/classhub
+   ```
+
+## Demo Login
+
+All seeded users use:
+
+```text
+Password: Admin@123
 ```
 
-### 3. Configuration
+Demo accounts:
 
-Edit `config/database.php` or provide matching environment variables:
-
-```php
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'classhub');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('APP_URL', 'http://localhost/classhub');
+```text
+john@classhub.edu
+angel@classhub.edu
+marco@classhub.edu
+sofia@classhub.edu
+carl@classhub.edu
 ```
 
-### 4. File Permissions
-
-Uploads live under `public/assets/uploads/`:
-
-```bash
-chmod 755 public/assets/uploads/
-chmod 755 public/assets/uploads/assignments/
-chmod 755 public/assets/uploads/avatars/
-```
-
-### 5. Web Server
-
-Preferred Apache virtual host:
-
-```apache
-<VirtualHost *:80>
-    ServerName classhub.local
-    DocumentRoot /var/www/html/classhub/public
-
-    <Directory /var/www/html/classhub/public>
-        AllowOverride All
-        Require all granted
-    </Directory>
-</VirtualHost>
-```
-
-Then add `127.0.0.1 classhub.local` to your hosts file and set `APP_URL` to `http://classhub.local`.
-
-For XAMPP-style setups where Apache serves the project folder itself, the root `.htaccess` rewrites public requests into `public/` and blocks direct access to private folders.
+`john@classhub.edu` is the seeded classroom admin.
 
 ## Project Structure
 
 ```text
 classhub/
-├── public/                    Browser-accessible document root
-│   ├── index.php              Root redirect
-│   ├── login.php              Authentication
-│   ├── register.php           Registration
-│   ├── dashboard.php          Main dashboard
-│   ├── classrooms.php         Classroom list and create/join actions
-│   ├── classroom.php          Single classroom workspace
-│   ├── assignments.php        Personal assignment tracker across classrooms
-│   ├── announcements.php      Announcement overview
-│   ├── groups.php             Group overview
-│   ├── settings.php           Profile, password, and classroom settings
-│   ├── logout.php             Session destroy
-│   ├── api/                   AJAX endpoints
-│   └── assets/                CSS, JavaScript, and uploaded files
-├── config/
-│   ├── database.php           DB connection, constants, upload paths
-│   └── app.php                Bootstrap, session, autoload
-├── src/
-│   ├── models/                UserModel, ClassroomModel, etc.
-│   ├── views/layouts/         Shared layout
-│   ├── middleware/            AuthMiddleware
-│   └── helpers/               Global helper functions
-├── database/
-│   └── schema.sql             Full schema and seed data
-└── .htaccess                  Project-root Apache fallback
+  public/                 Browser entrypoints and static assets
+    api/                  AJAX endpoints
+    assets/css/app.css    Shared application stylesheet
+    assets/js/app.js      Shared browser JavaScript
+  config/                 App bootstrap and database settings
+  src/
+    helpers/              Shared helper functions
+    middleware/           AuthMiddleware
+    models/               Database access classes
+    views/layouts/        Shared authenticated layout
+  database/schema.sql     Current schema and seed data
+  .htaccess               Root Apache fallback into public/
 ```
 
 ## Notes
 
-- Keep browser entrypoints, AJAX endpoints, and static assets in `public/`.
-- Keep private PHP code in `src/`, `config/`, and `database/`.
-- JavaScript in `public/assets/js` is visible to users, so never put secrets there.
-- API files in `public/api` should stay thin: authenticate, validate input, call models, return JSON.
+- The preferred Apache document root is `public/`, but the root `.htaccess` also supports opening `http://localhost/classhub` from XAMPP's default `htdocs` folder.
+- Keep private PHP code in `config/`, `src/`, and `database/`.
+- Keep browser-accessible pages, AJAX endpoints, CSS, and JavaScript in `public/`.
+- There is no build step or dependency install step.

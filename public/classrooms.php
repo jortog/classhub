@@ -1,8 +1,5 @@
 <?php
-require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
-require_once __DIR__ . '/../src/models/UserModel.php';
-require_once __DIR__ . '/../src/models/ClassroomModel.php';
 AuthMiddleware::requireAuth();
 
 $userId = currentUserId();
@@ -97,11 +94,11 @@ ob_start();
         <div class="classroom-card-name"><?= e($c['name']) ?></div>
         <div style="font-size:12px;color:rgba(255,255,255,.7);margin-top:4px">Code: <?= e($c['code']) ?></div>
       </div>
+      <?php if ($c['description']): ?>
       <div class="classroom-card-body">
-        <?php if ($c['description']): ?>
         <div style="font-size:12px;color:var(--clr-muted)"><?= e(truncate($c['description'],80)) ?></div>
-        <?php endif; ?>
       </div>
+      <?php endif; ?>
       <div class="classroom-footer">
         <span class="classroom-role-badge <?= $c['my_role']==='Admin'?'role-admin':'role-member' ?>"><?= $c['my_role'] ?></span>
       </div>

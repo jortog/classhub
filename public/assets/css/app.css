@@ -211,7 +211,6 @@ body {
   flex-shrink: 0;
   cursor: pointer;
 }
-.user-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 /* ── PAGE CONTENT ── */
 .page-content {
@@ -887,25 +886,6 @@ select.form-control { appearance: none; }
 .fade-in { animation: fadeIn .3s ease; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } }
 
-/* ── GRADES TABLE ── */
-.grades-table { width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed; }
-.grades-table thead th { background:var(--clr-primary);color:#fff;padding:10px 14px;font-size:11px;font-weight:700;text-align:left;letter-spacing:.05em; }
-.grades-table tbody tr { border-bottom:1px solid var(--clr-border); }
-.grades-table tbody tr:last-child { border-bottom:none; }
-.grades-table tbody tr:hover { background:#F8FAFF; }
-.grades-table tbody td { padding:10px 14px;vertical-align:middle; }
-.grades-table td:nth-child(1),.grades-table th:nth-child(1){width:30%}
-.grades-table td:nth-child(2),.grades-table th:nth-child(2){width:14%}
-.grades-table td:nth-child(3),.grades-table th:nth-child(3){width:18%}
-.grades-table td:nth-child(4),.grades-table th:nth-child(4){width:14%}
-.grades-table td:nth-child(5),.grades-table th:nth-child(5){width:12%}
-.grades-table td:nth-child(6),.grades-table th:nth-child(6){width:12%}
-
-.grade-mini-bar { width:52px;height:5px;background:var(--clr-border);border-radius:3px;display:inline-block;vertical-align:middle;margin-right:4px; }
-.grade-mini-fill { height:100%;border-radius:3px; }
-.grade-mini-fill.pass { background:var(--clr-success); }
-.grade-mini-fill.fail { background:var(--clr-danger); }
-
 /* ── RIGHT PANEL LAYOUT ── */
 .content-with-aside {
   display: grid;
@@ -956,22 +936,6 @@ select.form-control { appearance: none; }
   color: var(--clr-muted);
   margin-top: 2px;
 }
-
-/* ── FILE DROP ZONE ── */
-.drop-zone {
-  border: 2px dashed var(--clr-border);
-  border-radius: var(--radius);
-  padding: 24px;
-  text-align: center;
-  cursor: pointer;
-  transition: all .15s;
-}
-.drop-zone:hover, .drop-zone.drag-over {
-  border-color: var(--clr-primary);
-  background: var(--clr-primary-lt);
-}
-.drop-zone i { font-size: 28px; color: var(--clr-muted); margin-bottom: 8px; display: block; }
-.drop-zone p { font-size: 13px; color: var(--clr-muted); }
 
 /* ── BACK LINK ── */
 .back-link { display:inline-flex;align-items:center;gap:6px;color:var(--clr-primary);font-size:13px;font-weight:600;text-decoration:none;margin-bottom:14px;transition:opacity .15s; }
