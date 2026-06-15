@@ -76,7 +76,12 @@ ob_start();
             <div class="classroom-card-name"><?= e($c['name']) ?></div>
           </div>
           <div class="classroom-footer">
-            <span class="classroom-role-badge <?= $c['my_role']==='Admin' ? 'role-admin' : 'role-member' ?>"><?= $c['my_role'] ?></span>
+            <?php if (!empty($c['faculty'])): ?>
+            <span style="font-size:11px;color:var(--clr-muted)"><?= e($c['faculty']) ?></span>
+            <?php endif; ?>
+            <?php if ($c['my_role']==='Admin'): ?>
+            <span class="classroom-role-badge role-admin">Admin</span>
+            <?php endif; ?>
           </div>
         </a>
         <?php endforeach; ?>
@@ -99,7 +104,7 @@ ob_start();
           <span class="subj-chip" style="background:<?= e($ann['color']) ?>"><?= e($ann['classroom_name']) ?></span>
         </div>
         <div class="announcement-title" style="margin-top:5px"><?= e($ann['title']) ?></div>
-        <div class="announcement-meta"><?= timeAgo($ann['created_at']) ?></div>
+        <div class="announcement-meta"><?= timeAgo($ann['created_at']) ?><?php if (!empty($ann['faculty'])): ?> &middot; <?= e($ann['faculty']) ?><?php endif; ?></div>
       </div>
       <?php endforeach; ?>
       <?php endif; ?>
@@ -119,7 +124,7 @@ ob_start();
         <a href="<?= APP_URL ?>/assignments.php" class="view-all">View All</a>
       </div>
       <div id="upcomingList">
-        <div style="text-align:center;padding:14px;font-size:12px;color:var(--clr-muted)">Loading…</div>
+        <div style="text-align:center;padding:14px;font-size:12px;color:var(--clr-muted)">Loadingâ€¦</div>
       </div>
     </div>
   </div>
@@ -155,3 +160,4 @@ function showCreateModal() {
 $content = ob_get_clean();
 require_once __DIR__ . '/../src/views/layouts/main.php';
 ?>
+

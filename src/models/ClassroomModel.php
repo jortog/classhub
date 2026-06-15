@@ -11,7 +11,8 @@ class ClassroomModel {
         $stmt = db()->prepare('
             SELECT ' . self::classroomSelectFields() . ',
                    cm.role AS my_role,
-                   (SELECT COUNT(*) FROM classroom_members WHERE classroom_id=c.classroom_id) AS member_count
+                   (SELECT COUNT(*) FROM classroom_members WHERE classroom_id=c.classroom_id) AS member_count,
+                   (SELECT cc.faculty FROM classroom_courses cc JOIN classroom_semesters cs ON cs.semester_id=cc.semester_id WHERE cs.classroom_id=c.classroom_id LIMIT 1) AS faculty
             FROM classrooms c
             JOIN classroom_members cm ON cm.classroom_id=c.classroom_id AND cm.user_id=?
             WHERE c.is_active=1
@@ -25,7 +26,8 @@ class ClassroomModel {
         $stmt = db()->prepare('
             SELECT ' . self::classroomSelectFields() . ',
                    COALESCE(cm.role, NULL) AS my_role,
-                   (SELECT COUNT(*) FROM classroom_members WHERE classroom_id=c.classroom_id) AS member_count
+                   (SELECT COUNT(*) FROM classroom_members WHERE classroom_id=c.classroom_id) AS member_count,
+                   (SELECT cc.faculty FROM classroom_courses cc JOIN classroom_semesters cs ON cs.semester_id=cc.semester_id WHERE cs.classroom_id=c.classroom_id LIMIT 1) AS faculty
             FROM classrooms c
             LEFT JOIN classroom_members cm ON cm.classroom_id=c.classroom_id AND cm.user_id=?
             WHERE c.classroom_id=?
@@ -278,3 +280,5 @@ class ClassroomModel {
                    ->execute([$classroomId, $userId]);
     }
 }
+
+

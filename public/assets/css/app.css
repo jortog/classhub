@@ -1,5 +1,5 @@
-/* ============================================================
-   ClassHub v2 — Design System
+﻿/* ============================================================
+   ClassHub v2 â€” Design System
    Color: Blue (#2563EB primary), clean & professional
    Font: Inter (body) + Outfit (display)
    ============================================================ */
@@ -59,18 +59,18 @@ body {
   line-height: 1.6;
 }
 
-/* ── SCROLLBAR ── */
+/* â”€â”€ SCROLLBAR â”€â”€ */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--clr-border2); border-radius: 3px; }
 
-/* ── LAYOUT ── */
+/* â”€â”€ LAYOUT â”€â”€ */
 .app-layout {
   display: flex;
   min-height: 100vh;
 }
 
-/* ── SIDEBAR ── */
+/* â”€â”€ SIDEBAR â”€â”€ */
 .sidebar {
   width: var(--sidebar-w);
   background: var(--sidebar-bg);
@@ -154,7 +154,7 @@ body {
   border-top: 1px solid rgba(255,255,255,.08);
 }
 
-/* ── MAIN CONTENT ── */
+/* â”€â”€ MAIN CONTENT â”€â”€ */
 .main-wrap {
   margin-left: var(--sidebar-w);
   flex: 1;
@@ -163,7 +163,7 @@ body {
   min-width: 0;
 }
 
-/* ── TOPBAR ── */
+/* â”€â”€ TOPBAR â”€â”€ */
 .topbar {
   height: 60px;
   background: var(--clr-surface);
@@ -185,7 +185,7 @@ body {
   flex: 1;
 }
 
-/* ── ICON BUTTONS ── */
+/* â”€â”€ ICON BUTTONS â”€â”€ */
 .icon-btn {
   width: 36px; height: 36px;
   border-radius: 8px;
@@ -199,7 +199,7 @@ body {
 }
 .icon-btn:hover { background: var(--clr-bg); color: var(--clr-dark); }
 
-/* ── AVATAR ── */
+/* â”€â”€ AVATAR â”€â”€ */
 .user-avatar {
   width: 34px; height: 34px;
   border-radius: 50%;
@@ -212,13 +212,14 @@ body {
   cursor: pointer;
 }
 
-/* ── PAGE CONTENT ── */
+/* â”€â”€ PAGE CONTENT â”€â”€ */
 .page-content {
   padding: 24px;
   flex: 1;
+  min-width: 0;
 }
 
-/* ── CARDS ── */
+/* â”€â”€ CARDS â”€â”€ */
 .card {
   background: var(--clr-surface);
   border-radius: var(--radius-lg);
@@ -240,7 +241,7 @@ body {
   color: var(--clr-dark);
 }
 
-/* ── CLASSROOM CARDS ── */
+/* â”€â”€ CLASSROOM CARDS â”€â”€ */
 .classroom-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -338,7 +339,7 @@ body {
 .role-admin  { background: #FEF3C7; color: #92400E; }
 .role-member { background: #F0F9FF; color: #0C4A6E; }
 
-/* ── STAT CARDS (dashboard) ── */
+/* â”€â”€ STAT CARDS (dashboard) â”€â”€ */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -377,7 +378,7 @@ a.stat-card:hover { box-shadow: var(--shadow-sm); border-color: var(--clr-primar
 
 .stat-info-label { font-size: 12px; color: var(--clr-muted); }
 
-/* ── BUTTONS ── */
+/* â”€â”€ BUTTONS â”€â”€ */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -449,7 +450,7 @@ a.stat-card:hover { box-shadow: var(--shadow-sm); border-color: var(--clr-primar
   opacity: 1;
 }
 
-/* ── FORMS ── */
+/* â”€â”€ FORMS â”€â”€ */
 .form-group { margin-bottom: 16px; }
 
 .form-label {
@@ -490,14 +491,14 @@ a.stat-card:hover { box-shadow: var(--shadow-sm); border-color: var(--clr-primar
 textarea.form-control { resize: vertical; min-height: 80px; }
 select.form-control { appearance: none; }
 
-/* ── TABLES ── */
+/* â”€â”€ TABLES â”€â”€ */
 .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--clr-border); }
 
 .data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  table-layout: fixed;
+  table-layout: auto;
 }
 
 .data-table thead th {
@@ -517,7 +518,7 @@ select.form-control { appearance: none; }
 .data-table tbody tr:hover { background: #F8FAFF; }
 .data-table tbody td { padding: 11px 14px; vertical-align: middle; }
 
-/* ── BADGES ── */
+/* â”€â”€ BADGES â”€â”€ */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -538,7 +539,7 @@ select.form-control { appearance: none; }
 .badge-admin     { background: #FEF3C7; color: #92400E; }
 .badge-member    { background: #F0F9FF; color: #0C4A6E; }
 
-/* ── TO-DO CHECKBOX ── */
+/* â”€â”€ TO-DO CHECKBOX â”€â”€ */
 .todo-check {
   width: 30px; height: 30px;
   flex-shrink: 0;
@@ -558,7 +559,7 @@ select.form-control { appearance: none; }
   color: #fff;
 }
 
-/* ── ASSIGNMENT CARDS ── */
+/* â”€â”€ ASSIGNMENT CARDS â”€â”€ */
 .assignment-list { display: flex; flex-direction: column; gap: 10px; }
 
 .assignment-item {
@@ -588,7 +589,7 @@ select.form-control { appearance: none; }
 .assignment-item-title { font-weight: 600; font-size: 13.5px; color: var(--clr-dark); margin-bottom: 2px; }
 .assignment-item-meta  { font-size: 12px; color: var(--clr-muted); }
 
-/* ── ANNOUNCEMENT ITEMS ── */
+/* â”€â”€ ANNOUNCEMENT ITEMS â”€â”€ */
 .announcement-item {
   padding: 14px 0;
   border-bottom: 1px solid var(--clr-border);
@@ -598,7 +599,7 @@ select.form-control { appearance: none; }
 .announcement-meta  { font-size: 12px; color: var(--clr-muted); display: flex; align-items: center; gap: 8px; }
 .announcement-content { font-size: 13px; color: var(--clr-body); margin-top: 6px; line-height: 1.6; }
 
-/* ── GROUP CARDS ── */
+/* â”€â”€ GROUP CARDS â”€â”€ */
 .group-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -647,7 +648,7 @@ select.form-control { appearance: none; }
   display: flex; align-items: center; justify-content: center;
 }
 
-/* ── CALENDAR WIDGET ── */
+/* â”€â”€ CALENDAR WIDGET â”€â”€ */
 .calendar-widget {
   background: var(--clr-surface);
   border: 1px solid var(--clr-border);
@@ -674,7 +675,7 @@ select.form-control { appearance: none; }
 }
 .cal-day.other-month { color: var(--clr-faint); }
 
-/* ── UPCOMING WIDGET ── */
+/* â”€â”€ UPCOMING WIDGET â”€â”€ */
 .upcoming-widget {
   background: var(--clr-surface);
   border: 1px solid var(--clr-border);
@@ -700,7 +701,7 @@ select.form-control { appearance: none; }
 .upcoming-title { font-size: 12.5px; font-weight: 600; color: var(--clr-dark); }
 .upcoming-meta  { font-size: 11px; color: var(--clr-muted); }
 
-/* ── JOIN CODE DISPLAY ── */
+/* â”€â”€ JOIN CODE DISPLAY â”€â”€ */
 .join-code-box {
   display: flex;
   align-items: center;
@@ -719,7 +720,7 @@ select.form-control { appearance: none; }
   flex: 1;
 }
 
-/* ── CLASSROOM HEADER BANNER ── */
+/* â”€â”€ CLASSROOM HEADER BANNER â”€â”€ */
 .classroom-banner {
   border-radius: var(--radius-lg);
   padding: 24px 28px;
@@ -740,7 +741,7 @@ select.form-control { appearance: none; }
 .classroom-banner-name { font-family: var(--font-display); font-size: 24px; font-weight: 800; margin-bottom: 8px; }
 .classroom-banner-meta { font-size: 13px; opacity: .8; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 
-/* ── TABS ── */
+/* â”€â”€ TABS â”€â”€ */
 .tab-bar {
   display: flex;
   gap: 0;
@@ -762,7 +763,7 @@ select.form-control { appearance: none; }
 .tab-btn:hover { color: var(--clr-dark); }
 .tab-btn.active { color: var(--clr-primary); border-bottom-color: var(--clr-primary); }
 
-/* ── MODAL ── */
+/* â”€â”€ MODAL â”€â”€ */
 .modal-overlay {
   position: fixed; inset: 0;
   background: rgba(0,0,0,.45);
@@ -792,7 +793,7 @@ select.form-control { appearance: none; }
 .modal-title { font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--clr-dark); }
 .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
-/* ── TOAST ── */
+/* â”€â”€ TOAST â”€â”€ */
 .toast-container {
   position: fixed;
   bottom: 20px; right: 20px;
@@ -816,7 +817,7 @@ select.form-control { appearance: none; }
 .toast.info    { background: var(--clr-primary); }
 @keyframes toastIn { from { transform: translateX(60px); opacity: 0; } }
 
-/* ── EMPTY STATE ── */
+/* â”€â”€ EMPTY STATE â”€â”€ */
 .empty-state {
   text-align: center;
   padding: 48px 20px;
@@ -849,7 +850,7 @@ select.form-control { appearance: none; }
   opacity: 1 !important;
 }
 
-/* ── SECTION HEADER ── */
+/* â”€â”€ SECTION HEADER â”€â”€ */
 .section-header {
   display: flex;
   align-items: center;
@@ -870,7 +871,7 @@ select.form-control { appearance: none; }
 }
 .view-all:hover { text-decoration: underline; }
 
-/* ── SUBJECT CHIP ── */
+/* â”€â”€ SUBJECT CHIP â”€â”€ */
 .subj-chip {
   display: inline-flex;
   align-items: center;
@@ -882,11 +883,11 @@ select.form-control { appearance: none; }
   letter-spacing: .03em;
 }
 
-/* ── FADE IN ── */
+/* â”€â”€ FADE IN â”€â”€ */
 .fade-in { animation: fadeIn .3s ease; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } }
 
-/* ── RIGHT PANEL LAYOUT ── */
+/* â”€â”€ RIGHT PANEL LAYOUT â”€â”€ */
 .content-with-aside {
   display: grid;
   grid-template-columns: 1fr 280px;
@@ -894,7 +895,7 @@ select.form-control { appearance: none; }
   align-items: start;
 }
 
-/* ── SETTINGS ── */
+/* â”€â”€ SETTINGS â”€â”€ */
 .settings-layout { display:grid;grid-template-columns:200px 1fr;gap:20px; }
 .settings-nav { background:var(--clr-surface);border:1px solid var(--clr-border);border-radius:var(--radius-lg);padding:10px 0;height:fit-content;position:sticky;top:80px; }
 .settings-nav-item { display:flex;align-items:center;gap:9px;padding:10px 16px;font-size:13px;font-weight:500;color:var(--clr-muted);text-decoration:none;cursor:pointer;border-left:3px solid transparent;transition:all .15s; }
@@ -937,11 +938,11 @@ select.form-control { appearance: none; }
   margin-top: 2px;
 }
 
-/* ── BACK LINK ── */
+/* â”€â”€ BACK LINK â”€â”€ */
 .back-link { display:inline-flex;align-items:center;gap:6px;color:var(--clr-primary);font-size:13px;font-weight:600;text-decoration:none;margin-bottom:14px;transition:opacity .15s; }
 .back-link:hover { opacity:.7; }
 
-/* ── RESPONSIVE ── */
+/* â”€â”€ RESPONSIVE â”€â”€ */
 @media (max-width: 1100px) {
   .content-with-aside { grid-template-columns: 1fr; }
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
@@ -960,3 +961,6 @@ select.form-control { appearance: none; }
   .page-content { padding: 14px; }
   .topbar { padding: 0 14px; }
 }
+
+
+

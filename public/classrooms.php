@@ -100,7 +100,15 @@ ob_start();
       </div>
       <?php endif; ?>
       <div class="classroom-footer">
-        <span class="classroom-role-badge <?= $c['my_role']==='Admin'?'role-admin':'role-member' ?>"><?= $c['my_role'] ?></span>
+        <?php if (!empty($c['faculty'])): ?>
+        <span style="font-size:11px;color:var(--clr-muted)"><?= e($c['faculty']) ?></span>
+        <?php endif; ?>
+        <?php if ($c['my_role']==='Admin'): ?>
+        <span class="classroom-role-badge role-admin">Admin</span>
+        <?php endif; ?>
+        <?php if ($c['my_role']!=='Admin'): ?>
+        <button class="btn btn-sm btn-ghost" style="margin-left:auto;color:var(--clr-danger)" onclick="event.preventDefault();event.stopPropagation();unenroll(<?= $c['classroom_id'] ?>,'<?= e(addslashes($c['name'])) ?>')"><i class="bi bi-box-arrow-right"></i> Unenroll</button>
+        <?php endif; ?>
       </div>
     </a>
     <?php endforeach; ?>
@@ -125,9 +133,28 @@ function openJoinModal() {
   document.getElementById('doJoin').addEventListener('click', async () => {
     const code = document.getElementById('joinCode').value.trim().toUpperCase();
     if (!code) { toast('Enter a classroom code.','error'); return; }
-    const res = await ajaxPost(`${APP_URL}/classrooms.php?_ajax=1`,{action:'join',code});
-    if (res.success) { toast(res.message,'success'); hideModal(); setTimeout(()=>location.href=`${APP_URL}/classroom.php?id=${res.classroom_id}`,800); }
-    else toast(res.message,'error');
+    try {
+      const res = await ajaxPost(`${APP_URL}/classrooms.php?_ajax=1`,{action:'join',code});
+      if (res.success) {
+        toast(res.message,'success');
+        hideModal();
+        setTimeout(()=>location.href=`${APP_URL}/classroom.php?id=${res.classroom_id}`,1200);
+      } else {
+        toast(res.message || 'Could not join.','error');
+      }
+    } catch (err) {
+      toast('Error joining classroom: ' + err.message,'error');
+    }
+  });
+}
+
+function unenroll(id, name) {
+  confirmDelete(`Unenroll from "${name}"? You can rejoin later with the code.`, async () => {
+    try {
+      const res = await ajaxPost(`${APP_URL}/classrooms.php?_ajax=1`,{action:'leave',classroom_id:id});
+      if (res.success) { toast(res.message,'success'); setTimeout(()=>location.reload(),900); }
+      else toast(res.message,'error');
+    } catch (err) { toast('Error: ' + err.message,'error'); }
   });
 }
 
@@ -162,7 +189,7 @@ function openCreateModal() {
     </div>
     <div class="form-group">
       <label class="form-label">Description</label>
-      <textarea id="cDesc" class="form-control" rows="2" placeholder="Brief description…"></textarea>
+      <textarea id="cDesc" class="form-control" rows="2" placeholder="Brief descriptionÃ¢â‚¬Â¦"></textarea>
     </div>
     <div class="form-group">
       <label class="form-label">Color</label>
@@ -208,3 +235,9 @@ window.addEventListener('load', () => openCreateModal());
 $content = ob_get_clean();
 require_once __DIR__ . '/../src/views/layouts/main.php';
 ?>
+
+
+
+<!-- LIVEMARKER-12345 -->
+
+

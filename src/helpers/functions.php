@@ -88,3 +88,20 @@ function generateClassCode(int $len = 7): string {
     }
     return $code;
 }
+
+function facultyInitials(?string $faculty, string $fallbackFirst = '', string $fallbackLast = ''): string {
+    $faculty = trim((string)$faculty);
+    if ($faculty !== '') {
+        // Format is "LASTNAME, FIRSTNAME" -> take first letter of each part
+        $parts = preg_split('/[,\s]+/', $faculty);
+        $parts = array_values(array_filter($parts));
+        if (count($parts) >= 2) {
+            // "LASTNAME, FIRSTNAME" => first letter of FIRSTNAME + first letter of LASTNAME
+            return strtoupper(mb_substr($parts[1],0,1) . mb_substr($parts[0],0,1));
+        }
+        if (count($parts) === 1) {
+            return strtoupper(mb_substr($parts[0],0,2));
+        }
+    }
+    return strtoupper(mb_substr($fallbackFirst,0,1) . mb_substr($fallbackLast,0,1));
+}

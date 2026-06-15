@@ -11,6 +11,8 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once __DIR__ . '/database.php';
 
 spl_autoload_register(function (string $class): void {
@@ -20,9 +22,12 @@ spl_autoload_register(function (string $class): void {
         'AssignmentModel'  => __DIR__ . '/../src/models/AssignmentModel.php',
         'AnnouncementModel'=> __DIR__ . '/../src/models/AnnouncementModel.php',
         'GroupModel'       => __DIR__ . '/../src/models/GroupModel.php',
+        'SubmissionModel'  => __DIR__ . '/../src/models/SubmissionModel.php',
         'AuthMiddleware'   => __DIR__ . '/../src/middleware/AuthMiddleware.php',
     ];
     if (isset($map[$class])) require_once $map[$class];
 });
 
 require_once __DIR__ . '/../src/helpers/functions.php';
+
+

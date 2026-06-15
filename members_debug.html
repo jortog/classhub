@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClassHub - Sign In</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --primary:#2563EB;--primary-dk:#1D4ED8;--primary-lt:#EFF6FF;
+      --dark:#0F172A;--body:#334155;--muted:#64748B;--border:#E2E8F0;
+      --font:'Inter',system-ui,sans-serif;--display:'Outfit',sans-serif;
+    }
+    body{font-family:var(--font);background:var(--primary-lt);min-height:100vh;display:flex;flex-direction:column}
+    /* NAVBAR */
+    .nav{background:#fff;border-bottom:1px solid var(--border);height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 40px;position:sticky;top:0;z-index:10;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+    .nav-brand{display:flex;align-items:center;gap:9px;font-family:var(--display);font-size:18px;font-weight:800;color:var(--primary);text-decoration:none}
+    .brand-ico{width:32px;height:32px;background:var(--primary);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px}
+    /* HERO */
+    .hero{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;max-width:1140px;margin:0 auto;padding:60px 40px;width:100%}
+    .hero-title{font-family:var(--display);font-size:44px;font-weight:800;line-height:1.1;color:var(--dark);margin-bottom:16px}
+    .hero-title em{color:var(--primary);font-style:normal}
+    .hero-desc{font-size:15px;color:var(--muted);line-height:1.7;margin-bottom:28px;max-width:440px}
+    .feature-list{display:flex;flex-direction:column;gap:12px;margin-bottom:32px}
+    .feature-item{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--body)}
+    .feature-icon{width:28px;height:28px;background:#DBEAFE;color:var(--primary);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+    /* FORM CARD */
+    .form-card{background:#fff;border-radius:20px;padding:32px;box-shadow:0 20px 60px rgba(37,99,235,.12);border:1px solid #DBEAFE}
+    .form-head{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+    .form-head-icon{width:44px;height:44px;background:var(--primary);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;flex-shrink:0}
+    .form-head-title{font-family:var(--display);font-size:19px;font-weight:800;color:var(--dark)}
+    .form-head-sub{font-size:12px;color:var(--muted)}
+    .form-group{margin-bottom:14px}
+    .form-label{display:block;font-size:13px;font-weight:600;color:var(--dark);margin-bottom:5px}
+    .input-wrap{position:relative}
+    .input-wrap i.ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+    .input-wrap input{width:100%;padding:10px 12px 10px 34px;border:1.5px solid var(--border);border-radius:9px;font-family:var(--font);font-size:13.5px;color:var(--dark);outline:none;transition:border-color .15s}
+    .input-wrap input:focus{border-color:var(--primary)}
+    .pw-toggle{position:absolute;right:11px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--muted);font-size:14px;padding:0}
+    .btn-submit{width:100%;padding:12px;background:var(--primary);color:#fff;border:none;border-radius:9px;font-family:var(--font);font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 3px 12px rgba(37,99,235,.3);transition:background .15s;display:flex;align-items:center;justify-content:center;gap:7px}
+    .btn-submit:hover{background:var(--primary-dk)}
+    .error-box{background:#FEF2F2;color:#DC2626;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:14px;display:flex;align-items:center;gap:7px}
+    .form-foot{text-align:center;font-size:12.5px;color:var(--muted);margin-top:14px}
+    .form-foot a{color:var(--primary);font-weight:600;text-decoration:none}
+    /* FEATURES */
+    .features{max-width:1140px;margin:0 auto;padding:52px 40px}
+    .features-head{text-align:center;margin-bottom:36px}
+    .features-head h2{font-family:var(--display);font-size:28px;font-weight:800;color:var(--dark);margin-bottom:8px}
+    .features-head p{font-size:14px;color:var(--muted)}
+    .features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .feat-card{background:#fff;border-radius:14px;padding:22px;border:1px solid var(--border);transition:box-shadow .2s,transform .2s}
+    .feat-card:hover{box-shadow:0 6px 24px rgba(37,99,235,.1);transform:translateY(-2px)}
+    .feat-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:12px}
+    .feat-card h3{font-size:14px;font-weight:700;color:var(--dark);margin-bottom:6px}
+    .feat-card p{font-size:12.5px;color:var(--muted);line-height:1.6}
+    /* FOOTER */
+    .footer{background:var(--dark);color:rgba(255,255,255,.55);text-align:center;padding:20px 40px;font-size:12px}
+    .footer span{color:#93C5FD;font-weight:600}
+    @media(max-width:900px){.hero{grid-template-columns:1fr;padding:32px 20px;gap:32px}.hero-right{display:none}.features-grid{grid-template-columns:1fr 1fr}.nav{padding:0 20px}}
+    @media(max-width:600px){.features-grid{grid-template-columns:1fr}.hero-title{font-size:30px}}
+  </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="nav">
+  <a href="#" class="nav-brand">
+    <div class="brand-ico"><i class="bi bi-mortarboard-fill"></i></div>
+    ClassHub
+  </a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <!-- LEFT -->
+  <div>
+    <h1 class="hero-title">Your <em>Classroom</em>,<br>Organized &amp; Centralized</h1>
+    <p class="hero-desc">ClassHub is a Google Classroom-inspired platform built for your class. Join classrooms with a code, manage assignments, announcements, and groups all in one place.</p>
+    <div class="feature-list">
+            <div class="feature-item">
+        <div class="feature-icon"><i class="bi bi-key-fill"></i></div>
+        Join classrooms instantly with a classroom code      </div>
+            <div class="feature-item">
+        <div class="feature-icon"><i class="bi bi-check2-square"></i></div>
+        Mark assignments done as you finish them      </div>
+            <div class="feature-item">
+        <div class="feature-icon"><i class="bi bi-megaphone-fill"></i></div>
+        Read classroom announcements from admins      </div>
+            <div class="feature-item">
+        <div class="feature-icon"><i class="bi bi-people-fill"></i></div>
+        View your group assignments per classroom      </div>
+          </div>
+  </div>
+
+  <!-- RIGHT: Login Form -->
+  <div class="hero-right">
+    <div class="form-card">
+      <div class="form-head">
+        <div class="form-head-icon"><i class="bi bi-mortarboard-fill"></i></div>
+        <div>
+          <div class="form-head-title">Welcome back 👋</div>
+          <div class="form-head-sub">Sign in to your ClassHub account</div>
+        </div>
+      </div>
+
+      
+      <form method="POST" novalidate>
+        <input type="hidden" name="csrf_token" value="c7005d5e9f9df360ea4e190601385000a54df8935cd813872b37758a61cdeb56">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <div class="input-wrap">
+            <i class="bi bi-envelope ico"></i>
+            <input type="email" name="email" placeholder="you@email.com" value="" required autofocus>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="input-wrap">
+            <i class="bi bi-lock ico"></i>
+            <input type="password" name="password" id="pw" placeholder="••••••••" required>
+            <button type="button" class="pw-toggle" id="pwToggle"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <button type="submit" class="btn-submit">Sign In <i class="bi bi-arrow-right"></i></button>
+      </form>
+
+      <div class="form-foot">Don't have an account? <a href="http://localhost/classhub/register.php">Sign up here</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="features-head">
+    <h2>Everything Your Class Needs</h2>
+    <p>A complete platform built for your section, with no clutter and no distractions.</p>
+  </div>
+  <div class="features-grid">
+        <div class="feat-card">
+      <div class="feat-icon" style="background:#DBEAFE;color:#1D4ED8"><i class="bi bi-key-fill"></i></div>
+      <h3>Classroom Codes</h3>
+      <p>Join any classroom instantly with a unique code.</p>
+    </div>
+        <div class="feat-card">
+      <div class="feat-icon" style="background:#DCFCE7;color:#166534"><i class="bi bi-check2-square"></i></div>
+      <h3>Assignments</h3>
+      <p>Track assignments with deadlines and mark each one done — tracking only, no grades or submissions.</p>
+    </div>
+        <div class="feat-card">
+      <div class="feat-icon" style="background:#FEF3C7;color:#92400E"><i class="bi bi-megaphone-fill"></i></div>
+      <h3>Announcements</h3>
+      <p>Admins can post classroom updates visible to all members.</p>
+    </div>
+        <div class="feat-card">
+      <div class="feat-icon" style="background:#F3E8FF;color:#6B21A8"><i class="bi bi-people-fill"></i></div>
+      <h3>Groups</h3>
+      <p>Organize members into project groups per classroom and manage them easily.</p>
+    </div>
+        <div class="feat-card">
+      <div class="feat-icon" style="background:#FEE2E2;color:#991B1B"><i class="bi bi-calendar-week-fill"></i></div>
+      <h3>Class Schedule</h3>
+      <p>Keep every subject, faculty, and weekly meeting time for the section in one place.</p>
+    </div>
+        <div class="feat-card">
+      <div class="feat-icon" style="background:#E0F2FE;color:#0C4A6E"><i class="bi bi-shield-fill"></i></div>
+      <h3>Role Management</h3>
+      <p>Admins can promote or demote members within the classroom.</p>
+    </div>
+      </div>
+</section>
+
+<footer class="footer">
+  <p>&copy; 2026 <span>ClassHub</span></p>
+</footer>
+
+<script>
+document.getElementById('pwToggle')?.addEventListener('click', function() {
+  const f = document.getElementById('pw');
+  f.type = f.type === 'password' ? 'text' : 'password';
+  this.innerHTML = '<i class="bi bi-' + (f.type==='password'?'eye':'eye-slash') + '"></i>';
+});
+</script>
+</body>
+</html>

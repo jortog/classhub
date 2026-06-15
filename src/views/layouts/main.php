@@ -3,17 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= e($pageTitle ?? 'ClassHub') ?> — ClassHub</title>
+  <title><?= e($pageTitle ?? 'ClassHub') ?> â€” ClassHub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="<?= APP_URL ?>/assets/css/app.css?v=<?= filemtime(PUBLIC_PATH . '/assets/css/app.css') ?>" rel="stylesheet">
+
 </head>
 <body>
 
 <div class="app-layout">
 
-  <!-- ── SIDEBAR ── -->
+  <!-- â”€â”€ SIDEBAR â”€â”€ -->
   <aside class="sidebar">
     <div class="sidebar-brand">
       <div class="sidebar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div>
@@ -52,7 +53,7 @@
     </div>
   </aside>
 
-  <!-- ── MAIN ── -->
+  <!-- â”€â”€ MAIN â”€â”€ -->
   <div class="main-wrap">
 
     <!-- Topbar -->
@@ -91,6 +92,19 @@ const APP_URL = '<?= APP_URL ?>';
 const CSRF_TOKEN = '<?= csrfToken() ?>';
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="<?= APP_URL ?>/assets/js/app.js"></script>
 </body>
 </html>
+
+
+
+
+
+
+
+</body>
+</html>
+<script src="<?= APP_URL ?>/assets/js/app.js?v=<?= filemtime(PUBLIC_PATH . '/assets/js/app.js') ?>"></script>
+</body>
+</html>
+
+

@@ -147,3 +147,5 @@ document.getElementById('sidebarToggle')?.addEventListener('click', () => {
 function copyCode(code) {
   navigator.clipboard.writeText(code).then(() => toast('Join code copied!', 'success'));
 }
+
+
